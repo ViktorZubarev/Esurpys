@@ -12,6 +12,7 @@ const content = {
       "Explore countries, discover immigration pathways, and find out what you need to make your next move.",
     primaryCta: "Find my visa options",
     secondaryCta: "Explore countries",
+    disclaimerCta: "Disclaimer",
     aboutTitle: "Immigration, made clearer.",
     aboutText:
       "Esurpys helps you explore your options, understand requirements, and prepare for your journey to a new country.",
@@ -48,6 +49,7 @@ const content = {
       "Изучай страны, находи возможные иммиграционные маршруты и узнавай, что потребуется для следующего шага.",
     primaryCta: "Подобрать варианты виз",
     secondaryCta: "Изучить страны",
+    disclaimerCta: "Дисклеймер",
     aboutTitle: "Иммиграция — понятнее и доступнее.",
     aboutText:
       "Esurpys помогает изучать возможные варианты переезда, разбираться в требованиях и планировать путь в новую страну.",
@@ -148,6 +150,12 @@ export default function HomePage() {
                 className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-6 py-3.5 font-semibold text-white transition hover:border-cyan-400/50 hover:bg-white/[0.06]"
               >
                 {t.secondaryCta}
+              </Link>
+              <Link
+                href="/disclaimer"
+                className="inline-flex items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/[0.06] px-6 py-3.5 font-semibold text-amber-200 transition hover:border-amber-400/60 hover:bg-amber-400/15"
+              >
+                {t.disclaimerCta}
               </Link>
             </div>
 

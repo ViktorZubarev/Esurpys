@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useLanguage } from "@/shared/LanguageProvider";
 
 export default function EsurpysFooter() {
@@ -33,9 +34,17 @@ export default function EsurpysFooter() {
           </p>
         </div>
 
-        <p className="mt-6 border-t border-white/10 pt-4 text-xs text-slate-600">
-          © 2026 Esurpys.
-        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-4 text-xs text-slate-600">
+          <span>© 2026 Esurpys.</span>
+          <Link
+            href="/disclaimer"
+            className="text-slate-400 transition hover:text-cyan-300"
+          >
+            {language === "en"
+              ? "Disclaimer & Legal Notice"
+              : "Дисклеймер и правовая информация"}
+          </Link>
+        </div>
       </div>
     </footer>
   );
