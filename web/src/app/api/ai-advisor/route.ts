@@ -343,8 +343,8 @@ export async function POST(request: NextRequest) {
       ? "Round 2 of 2: return EXACTLY 2 short clarifyingQuestions (do not repeat topics from userFollowUpAnswers; check study/F-1/Ausbildung openness, timeline, or sponsors)."
       : "Round 1 of 2: return EXACTLY 3 short clarifyingQuestions (2-4 short quickOptions each) covering education, language, and work/study status.";
 
-  const profileNuanceRule =
-    "If user is young (18-24), studying, or has no bachelor's degree, actively include study/training visas (F-1 + OPT / J-1 in US, Ausbildung / Studienvisum in Germany, Study Permit in Canada, Student 500 in Australia, UK Student/Graduate, NL Study) in the route or alternativeVisas, noting scholarship/sponsor nuances when budget is low.";
+   const profileNuanceRule =
+    "If user is young (18-24), studying, or has no bachelor's degree, actively include study/training visas (F-1 Community College / ESL language school + OPT, J-1 Intern/Trainee in US; Ausbildung / Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study). Do NOT artificially push USA down to 20-30% below UK or Australia: affordable US Community Colleges, ESL language schools (F-1), and J-1 programs are realistic entry options comparable to or cheaper than UK/Australia, while still noting I-20 proof-of-funds and 214(b) interview risks.";
 
   const systemInstruction = [
     "You are a fast, concise visa assistant inside Esurpys.",

@@ -436,23 +436,23 @@ const COUNTRIES: Country[] = [
     website: "https://www.uscis.gov/",
     quizHref: "/us",
     pathways: [
+      "F-1 student visas (Community College, ESL language schools, universities) with OPT",
+      "J-1 exchange, internship and trainee categories",
       "Employer-sponsored categories (H-1B, L-1) or O-1 / EB-2 NIW",
-      "Family-based immigration, if eligible",
-      "Student visas (F-1) with OPT",
-      "E-2 / EB-5 business & investment routes",
+      "Family-based immigration or E-2 / EB-5 business routes",
     ],
     pathwaysRu: [
+      "Студенческая виза F-1 (Community College, языковые школы ESL, вузы) и практика OPT",
+      "Виза J-1 (программы обмена и стажировок)",
       "Рабочие визы H-1B / L-1 или O-1 / EB-2 NIW",
-      "Семейная иммиграция при наличии права",
-      "Студенческая виза F-1 с практикой OPT",
-      "Бизнес и инвестиции (E-2 для стран договора / EB-5)",
+      "Семейная иммиграция и бизнес-маршруты (E-2 / EB-5)",
     ],
     requirements: {
       goal: ["work", "study", "family", "permanent", "business"],
       age: ["18-29", "30-35", "36-44", "45plus"],
       job: ["offer", "skilled", "business"],
-      education: ["bachelor", "master", "phd"],
-      language: ["intermediate", "advanced", "native"],
+      education: ["school", "vocational", "bachelor", "master", "phd"],
+      language: ["basic", "intermediate", "advanced", "native"],
       funds: ["medium", "high", "sponsor"],
       study: ["yes", "maybe"],
       family: ["yes", "partner"],
@@ -713,8 +713,13 @@ function calculateScore(
     const eligibleValues = country.requirements[id];
     if (!eligibleValues) continue;
 
+    const studyEducationOk =
+      id === "education" &&
+      answer === "school" &&
+      (answers.goal === "study" || answers.study === "yes");
+
     possible += weight;
-    if (eligibleValues.includes(answer)) {
+    if (eligibleValues.includes(answer) || studyEducationOk) {
       earned += weight;
       matched.push(id);
     } else {
@@ -828,6 +833,34 @@ export default function WorldNavigatorPage() {
     });
   }
 
+  function reset() {
+    clearWorldProfile();
+    setAnswers({});
+    setStep(0);
+    setShowAll(false);
+    setShowResults(false);
+  }
+
+  function questionLabel(id: string) {
+    const question = QUESTIONS.find((item) => item.id === id);
+    if (!question) return id;
+    return lang === "ru" ? question.labelRu : question.label;
+  }
+
+  function applyNoteToWorld(note: string) {
+    const extracted = extractWorldAnswersFromNote(note);
+    setAnswers((previous) => {
+      const next: Record<string, Answer> = {
+        ...previous,
+        ...extracted,
+      };
+      saveWorldProfile(next);
+      return next;
+    });
+    setShowAll(true);
+    setShowResults(true);
+  }
+  
   const aiAdvisorBlock = (
     <div className="mx-auto mb-8 max-w-4xl">
       <VisaAiAdvisor
