@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import CountryFlag from "@/components/CountryFlag";
 import VisaAiAdvisor from "@/components/VisaAiAdvisor";
+import ShareResultsBar from "@/components/ShareResultsBar";
 import type {
   Answers,
   CountryQuizConfig,
@@ -545,6 +546,26 @@ export default function CountryVisaQuiz({
                   ? "Update AI review with these answers ↑"
                   : "Обновить разбор в ИИ с учётом этих ответов ↑"}
               </button>
+
+              {results.length > 0 && (
+                <div className="mt-4">
+                  <ShareResultsBar
+                    lang={lang}
+                    compact
+                    summaryText={`${
+                      isEnglish
+                        ? `My ${config.countryNameEn} visa quiz results on Esurpys:`
+                        : `Мои результаты визового теста (${config.countryNameEn}) на Esurpys:`
+                    } ${results
+                      .slice(0, 3)
+                      .map(
+                        (route) =>
+                          `${getRouteField(route, "title", isEnglish)} (${route.score}%)`
+                      )
+                      .join(" · ")}`}
+                  />
+                </div>
+              )}
 
               <p className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100/80">
                 {t.scoreDisclaimer}

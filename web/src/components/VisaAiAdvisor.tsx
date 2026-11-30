@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ShareResultsBar from "@/components/ShareResultsBar";
 
 export type AiRouteInput = {
   name: string;
@@ -468,6 +469,27 @@ export default function VisaAiAdvisor({
               {result.verdict}
             </p>
           </div>
+
+          <ShareResultsBar
+            lang={lang}
+            summaryText={`${
+              lang === "ru"
+                ? "Мой визовый разбор на Esurpys:"
+                : "My Esurpys visa breakdown:"
+            } ${result.headline}${
+              result.topRoutes.length > 0
+                ? ` — ${result.topRoutes
+                    .slice(0, 3)
+                    .map(
+                      (r) =>
+                        `${r.country ? `${r.country}: ` : ""}${r.name} (${Math.round(
+                          Number(r.matchPercent) || 0
+                        )}%)`
+                    )
+                    .join(" · ")}`
+                : ""
+            }`}
+          />
 
           {totalQuestions > 0 ? (
             <div className="rounded-2xl border border-cyan-400/25 bg-cyan-500/5 p-5">

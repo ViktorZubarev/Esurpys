@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
 import VisaAiAdvisor from "@/components/VisaAiAdvisor";
+import ShareResultsBar from "@/components/ShareResultsBar";
 import {
   clearWorldProfile,
   extractWorldAnswersFromNote,
@@ -1040,6 +1041,20 @@ export default function WorldNavigatorPage() {
               >
                 ↻ {t.restart}
               </button>
+            </div>
+
+            <div className="mb-6">
+              <ShareResultsBar
+                lang={lang}
+                summaryText={`${
+                  lang === "ru"
+                    ? "Мои результаты сравнения стран на Esurpys:"
+                    : "My Esurpys country comparison:"
+                } ${assessments
+                  .slice(0, 3)
+                  .map((a) => `${a.country.flag} ${a.country.name} (${a.score}%)`)
+                  .join(" · ")}`}
+              />
             </div>
 
             <div className="grid gap-5 lg:grid-cols-2">
