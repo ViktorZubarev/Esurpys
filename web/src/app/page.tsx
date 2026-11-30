@@ -130,24 +130,24 @@ export default function HomePage() {
               aria-hidden="true"
               referrerPolicy="no-referrer"
               onError={() => setHeroImageVisible(false)}
-              className="h-full w-full object-cover object-[72%_center] opacity-55 lg:object-center"
+              className="h-full w-full object-cover object-center opacity-75"
             />
           )}
-          <div className="absolute inset-0 bg-gradient-to-r from-slate-950 via-slate-950/85 to-slate-950/35" />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/25 to-slate-950/75" />
+          <div className="absolute inset-0 bg-slate-950/45" />
+          <div className="absolute inset-0 bg-gradient-to-b from-slate-950/70 via-transparent to-slate-950" />
           <div className="absolute -right-32 -top-24 h-96 w-96 rounded-full bg-cyan-500/10 blur-3xl" />
           <div className="absolute -left-32 top-52 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
         </div>
 
         <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[1.2fr_0.8fr]">
-          <div>
+          <div className="drop-shadow-[0_2px_18px_rgba(2,6,23,0.9)]">
             <p className="mb-6 text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">
               {t.eyebrow}
             </p>
             <h1 className="max-w-3xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
               {t.title}
             </h1>
-            <p className="mt-7 max-w-2xl text-base leading-8 text-slate-300 sm:text-lg">
+            <p className="mt-7 max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
               {t.subtitle}
             </p>
 
@@ -173,7 +173,7 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <p className="mt-6 text-sm text-slate-400">
+            <p className="mt-6 text-sm text-slate-300">
               {language === "en"
                 ? "Work · Study · Business · Family · More"
                 : "Работа · Учёба · Бизнес · Семья · Другое"}
