@@ -33,7 +33,6 @@ type AdvisorRequestBody = {
 const RATE_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 60;
 const SINGLE_CALL_TIMEOUT_MS = 8_000;
-
 const ipHits = new Map<string, number[]>();
 
 function isRateLimited(ip: string): boolean {
@@ -114,7 +113,7 @@ const RESPONSE_SCHEMA = {
           name: { type: Type.STRING },
           alternativeVisas: {
             type: Type.STRING,
-            description: "1-3 short visa codes, e.g. 'F-1, J-1, O-1'.",
+            description: "1-3 short visa codes, e.g. 'O-1A, EB-1A, EB-2 NIW'.",
           },
           matchPercent: { type: Type.INTEGER },
           why: {
@@ -180,6 +179,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
       reject(new Error("504 Request timeout waiting for Gemini API"));
     }, ms);
   });
+
   try {
     return await Promise.race([promise, timeoutPromise]);
   } finally {
@@ -340,18 +340,22 @@ export async function POST(request: NextRequest) {
     round >= 3
       ? "Round >= 3: return EMPTY clarifyingQuestions array []."
       : round === 2
-      ? "Round 2 of 2: return EXACTLY 2 short clarifyingQuestions (do not repeat topics from userFollowUpAnswers; check study/F-1/Ausbildung openness, timeline, or sponsors)."
-      : "Round 1 of 2: return EXACTLY 3 short clarifyingQuestions (2-4 short quickOptions each) covering education, language, and work/study status.";
+      ? "Round 2 of 2: return EXACTLY 2 short clarifyingQuestions (do not repeat topics from userFollowUpAnswers; if talent/major project is present, check USCIS O-1A/EB-1A evidence like user metrics/press/awards/judging or US petitioner/agent readiness; otherwise check study/F-1/Ausbildung openness, timeline, or sponsors)."
+      : "Round 1 of 2: return EXACTLY 3 short clarifyingQuestions (2-4 short quickOptions each). If user mentions a major project/startup/achievements, ask about project traction/users, press/awards/open-source recognition, and degree/funding/petitioner status; otherwise cover education, language, and work/study status.";
 
-   const profileNuanceRule =
-    "If user is young (18-24), studying, or has no bachelor's degree, actively include study/training visas (F-1 Community College / ESL language school + OPT, J-1 Intern/Trainee in US; Ausbildung / Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study). Do NOT artificially push USA down to 20-30% below UK or Australia: affordable US Community Colleges, ESL language schools (F-1), and J-1 programs are realistic entry options comparable to or cheaper than UK/Australia, while still noting I-20 proof-of-funds and 214(b) interview risks.";
+  const usRules =
+    "US IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major project with real users, startup traction, open-source impact, awards, media press, patents, or asks about O-1/EB-1, rank O-1A (#1) and EB-1A (#2 — self-petition green card, NO job offer and NO degree required!) AT THE TOP ahead of F-1/ESL/J-1, plus EB-2 NIW if eligible. Note clearly that O-1A/EB-1A do NOT require a degree or $20k+ tuition proof-of-funds (unlike F-1 which DOES require liquid I-20 bank funds), while O-1A needs a US petitioner/agent (or founder-owned US company) and both require 3+ USCIS criteria. (2) E-2 TREATY: Citizens of Russia, Belarus, Uzbekistan, India, China, Brazil do NOT have an E-2 treaty with the US unless they hold a second treaty citizenship (e.g. Ukraine, Kazakhstan, Armenia, Georgia, EU, UK, Turkey, Grenada). (3) H-1B: Generally requires a bachelor's+ degree (or ~12 yrs progressive experience equivalent) plus an employer sponsor and lottery. (4) F-1/J-1: Do NOT recommend F-1 as #1 if user has low money unless noting I-20 bank/sponsor funding is mandatory.";
+
+  const profileNuanceRule =
+    "If user is young (18-24), studying, or has no bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL language school + OPT, J-1 Intern/Trainee in US; Ausbildung / Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study). Do NOT artificially push USA down to 20-30% below UK or Australia.";
 
   const systemInstruction = [
-    "You are a fast, concise visa assistant inside Esurpys.",
+    "You are a fast, concise, legally accurate visa assistant inside Esurpys.",
     `Respond strictly in ${lang === "ru" ? "Russian" : "English"}.`,
-    "Keep every field ultra-short and crisp so JSON returns quickly.",
+    "Keep every field crisp so JSON returns quickly.",
     coverageRule,
     questionCountRule,
+    usRules,
     profileNuanceRule,
     "Never guarantee approval. Keep financialOverview to 1 brief sentence on proof-of-funds/fees.",
   ].join(" ");
@@ -394,7 +398,6 @@ export async function POST(request: NextRequest) {
     const rawMessage =
       err instanceof Error ? err.message : "Failed to generate AI advice.";
     console.error(`[ai-advisor] ${modelName} failed:`, rawMessage);
-
     const formatted = formatFriendlyError(rawMessage, lang);
     return NextResponse.json(
       {

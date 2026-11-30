@@ -4,6 +4,8 @@ import type {
   QuizOption,
   QuizQuestion,
   QuizRoute,
+  RouteEvaluation,
+  RouteStatus,
 } from "@/lib/country-quiz-types";
 
 const opt = (value: string, label: string, en: string): QuizOption => ({
@@ -1012,6 +1014,24 @@ function clampScore(score: number, max = 95) {
   return Math.max(0, Math.min(score, max));
 }
 
+const E2_TREATY_CITIZENSHIPS = new Set([
+  "ua",
+  "kz",
+  "am",
+  "ge",
+  "gb",
+  "de",
+  "fr",
+  "ca",
+  "au",
+  "nz",
+  "jp",
+  "kr",
+  "mx",
+]);
+
+const VWP_CITIZENSHIPS = new Set(["gb", "de", "fr", "au", "nz", "jp", "kr"]);
+
 function getRouteScore(id: string, a: Answers): number {
   const goal = a.goal;
   let score = 0;
@@ -1028,49 +1048,133 @@ function getRouteScore(id: string, a: Answers): number {
   const highlyExperienced = ["5-9", "10plus"].includes(a.workExperience);
 
   const strongEnglish = ["advanced", "fluent", "test"].includes(a.english);
-  const someEnglish = ["intermediate", "advanced", "fluent", "test"].includes(a.english);
-
+  const someEnglish = ["intermediate", "advanced", "fluent", "test"].includes(
+    a.english
+  );
   const hasFunds = ["yes", "sponsor"].includes(a.funds);
   const someFunds = ["yes", "sponsor", "some"].includes(a.funds);
   const validPassport = a.passport === "yes";
-
   const USCitizenPartner = a.family === "uscitizen";
-  const achievement = ["international", "strong", "research"].includes(a.talent);
-  const seriousHistory = ["overstay", "removal", "fraud"].includes(a.immigrationHistory);
+  const achievement = ["international", "strong", "research"].includes(
+    a.talent
+  );
+  const seriousHistory = ["overstay", "removal", "fraud"].includes(
+    a.immigrationHistory
+  );
   const statusProblem = a.status === "expired" || a.residence === "usexpired";
   const STEM = ["it", "engineering", "science"].includes(a.occupation);
   const highSalary = ["90-150", "150plus"].includes(a.salary);
 
   switch (id) {
+    case "o1": {
+      const talentRelevantGoal =
+        ["work", "settle", "talent", "business"].includes(goal) ||
+        (goal === "study" && achievement);
+      if (!talentRelevantGoal) return 0;
+      if (a.talent === "no") return 0;
+
+      score = goal === "talent" ? 26 : achievement ? 20 : 10;
+      if (a.talent === "international") score += 54;
+      if (a.talent === "strong") score += 45;
+      if (a.talent === "research") score += 40;
+      if (a.talent === "potential") score += 16;
+      if (a.education === "phd") score += 4;
+      if (experienced) score += 4;
+      if (["science", "arts", "it", "health", "business"].includes(a.occupation)) {
+        score += 7;
+      }
+      if (job || sponsor) score += 6;
+      if (selfPetition) score += 3;
+      if (validPassport) score += 2;
+      if (statusProblem) score -= 14;
+      if (seriousHistory) score -= 10;
+      return clampScore(score, 92);
+    }
+
+    case "eb1": {
+      const eb1Goal =
+        ["work", "settle", "talent", "business"].includes(goal) ||
+        (goal === "study" && achievement);
+      if (!eb1Goal) return 0;
+      if (!achievement && a.transfer !== "yes") return 0;
+
+      score = goal === "talent" ? 22 : 16;
+      if (a.talent === "international") score += 52;
+      if (a.talent === "strong") score += 38;
+      if (a.talent === "research") score += 36;
+      if (a.transfer === "yes") score += 28;
+      if (a.transfer === "maybe") score += 10;
+      if (a.education === "phd") score += 6;
+      if (highlyExperienced) score += 5;
+      if (["science", "arts", "it", "health", "business"].includes(a.occupation)) {
+        score += 5;
+      }
+      if (selfPetition && achievement) score += 7;
+      if (validPassport) score += 2;
+      if (statusProblem) score -= 14;
+      if (seriousHistory) score -= 10;
+      return clampScore(score, 90);
+    }
+
+    case "eb2": {
+      if (!["work", "settle", "talent"].includes(goal)) return 0;
+      const niwTrack =
+        achievement &&
+        ["it", "engineering", "science", "health", "business"].includes(
+          a.occupation
+        );
+      const bachelorPlusFive = a.education === "bachelor" && highlyExperienced;
+      if (!advancedDegree && !bachelorPlusFive && !niwTrack) return 0;
+
+      score = 16;
+      if (advancedDegree) score += 24;
+      else if (bachelorPlusFive) score += 18;
+      if (a.talent === "international") score += 28;
+      if (a.talent === "strong") score += 24;
+      if (a.talent === "research") score += 24;
+      if (selfPetition || niwTrack) score += 10;
+      if (job) score += 8;
+      if (sponsor) score += 6;
+      if (experienced) score += 5;
+      if (STEM || a.occupation === "health") score += 5;
+      if (statusProblem) score -= 14;
+      if (seriousHistory) score -= 10;
+      return clampScore(score, 85);
+    }
+
     case "h1b": {
       if (!["work", "settle"].includes(goal)) return 0;
       if (a.occupation === "none") return 0;
-      score = 12;
-      if (job) score += 22;
+      score = 10;
+      if (job) score += 24;
       else if (interviewing) score += 12;
-      else if (a.jobOffer === "searching") score += 5;
+      else if (a.jobOffer === "searching") score += 4;
       if (sponsor) score += 22;
       else if (potentialSponsor) score += 8;
-      if (hasDegree) score += 16;
+      if (hasDegree) score += 18;
+      else if (a.workExperience === "10plus") score += 12;
       if (advancedDegree) score += 5;
       if (STEM) score += 7;
-      if (experienced) score += 6;
+      if (experienced) score += 5;
       if (highSalary) score += 5;
       if (strongEnglish) score += 3;
-      if (a.education === "school" || a.education === "none") score -= 12;
-      if (a.jobOffer === "no") score -= 15;
+
+      if (!hasDegree && a.workExperience !== "10plus") score = Math.min(score, 22);
+      if (a.jobOffer === "no" && a.sponsor === "no") score = Math.min(score, 24);
+      if (a.jobOffer === "no") score -= 12;
       if (a.sponsor === "no") score -= 10;
       if (statusProblem) score -= 15;
-      if (seriousHistory) score -= 8;
+      if (seriousHistory) score -= 10;
       return clampScore(score);
     }
 
     case "l1": {
-      if (!["work", "settle"].includes(goal)) return 0;
-      if (a.transfer === "no") return 0;
+      if (!["work", "settle", "business"].includes(goal)) return 0;
+      if (a.transfer === "no" && a.business !== "existing") return 0;
       score = 18;
-      if (a.transfer === "yes") score += 32;
+      if (a.transfer === "yes") score += 34;
       if (a.transfer === "maybe") score += 14;
+      if (a.business === "existing") score += 24;
       if (highlyExperienced) score += 12;
       else if (experienced) score += 7;
       if (a.occupation === "business") score += 7;
@@ -1080,62 +1184,10 @@ function getRouteScore(id: string, a: Answers): number {
       return clampScore(score);
     }
 
-    case "o1": {
-      if (!["work", "settle", "talent"].includes(goal)) return 0;
-      if (a.talent === "no") return 0;
-      score = 8;
-      if (a.talent === "international") score += 45;
-      if (a.talent === "strong") score += 30;
-      if (a.talent === "research") score += 28;
-      if (a.talent === "potential") score += 8;
-      if (a.education === "phd") score += 7;
-      if (highlyExperienced) score += 5;
-      if (["science", "arts", "it", "health"].includes(a.occupation)) score += 5;
-      if (selfPetition) score -= 8;
-      if (statusProblem) score -= 12;
-      if (seriousHistory) score -= 8;
-      return clampScore(score);
-    }
-
-    case "eb1": {
-      if (!["work", "settle", "talent"].includes(goal)) return 0;
-      if (!achievement && a.transfer !== "yes") return 0;
-      score = 8;
-      if (a.talent === "international") score += 42;
-      if (a.talent === "strong") score += 25;
-      if (a.talent === "research") score += 24;
-      if (a.transfer === "yes") score += 22;
-      if (a.transfer === "maybe") score += 8;
-      if (a.education === "phd") score += 7;
-      if (a.workExperience === "10plus") score += 6;
-      if (selfPetition && a.talent === "international") score += 4;
-      if (statusProblem) score -= 12;
-      if (seriousHistory) score -= 8;
-      return clampScore(score);
-    }
-
-    case "eb2": {
-      if (!["work", "settle", "talent"].includes(goal)) return 0;
-      if (!advancedDegree && !achievement) return 0;
-      score = 12;
-      if (advancedDegree) score += 24;
-      if (a.talent === "international") score += 24;
-      if (a.talent === "strong") score += 16;
-      if (a.talent === "research") score += 18;
-      if (selfPetition) score += 10;
-      if (job) score += 10;
-      if (sponsor) score += 8;
-      if (experienced) score += 6;
-      if (a.occupation === "science" || a.occupation === "health") score += 4;
-      if (statusProblem) score -= 12;
-      if (seriousHistory) score -= 8;
-      return clampScore(score);
-    }
-
     case "eb3": {
       if (!["work", "settle"].includes(goal)) return 0;
       if (a.occupation === "none") return 0;
-      score = 12;
+      score = 10;
       if (job) score += 24;
       else if (interviewing) score += 12;
       if (sponsor) score += 20;
@@ -1143,9 +1195,14 @@ function getRouteScore(id: string, a: Answers): number {
       if (hasDegree) score += 10;
       if (experienced) score += 10;
       if (highlyExperienced) score += 4;
-      if (a.occupation === "trade" || a.occupation === "health" || a.occupation === "engineering") {
+      if (
+        a.occupation === "trade" ||
+        a.occupation === "health" ||
+        a.occupation === "engineering"
+      ) {
         score += 5;
       }
+      if (a.jobOffer === "no" && a.sponsor === "no") score = Math.min(score, 24);
       if (a.jobOffer === "no") score -= 12;
       if (a.sponsor === "no") score -= 10;
       if (statusProblem) score -= 15;
@@ -1156,50 +1213,73 @@ function getRouteScore(id: string, a: Answers): number {
     case "eb5": {
       if (!["business", "settle"].includes(goal)) return 0;
       score = 8;
-      if (a.investment === "800plus") score += 42;
+      if (a.investment === "800plus") score += 46;
       if (a.investment === "500-800") score += 15;
       if (a.investment === "100-500") score += 5;
       if (a.business === "investor") score += 15;
       if (a.business === "existing" || a.business === "startup") score += 5;
       if (hasFunds) score += 8;
-      if (a.investment === "none" || a.funds === "no") score -= 20;
-      if (statusProblem) score -= 10;
+      if (a.investment === "none" || a.funds === "no") score -= 24;
+      if (statusProblem) score -= 12;
       if (seriousHistory) score -= 10;
       return clampScore(score);
     }
 
     case "e2": {
       if (goal !== "business") return 0;
-      if (!["treaty", "startup", "existing", "investor"].includes(a.business)) return 0;
+      if (!["treaty", "startup", "existing", "investor"].includes(a.business)) {
+        return 0;
+      }
+      const hasTreatyNationality =
+        a.business === "treaty" ||
+        (Boolean(a.citizenship) && E2_TREATY_CITIZENSHIPS.has(a.citizenship));
+
       score = 12;
-      if (a.business === "treaty") score += 28;
+      if (hasTreatyNationality) score += 28;
       if (a.business === "startup" || a.business === "existing") score += 18;
       if (a.business === "investor") score += 18;
-      if (["100-500", "500-800", "800plus"].includes(a.investment)) score += 18;
+      if (["100-500", "500-800", "800plus"].includes(a.investment)) {
+        score += 20;
+      }
       if (a.investment === "under100") score += 6;
       if (hasFunds) score += 8;
-      if (a.citizenship === "unknown" || a.citizenship === "other") score -= 3;
+
+      if (
+        a.citizenship &&
+        !["unknown", "other"].includes(a.citizenship) &&
+        !hasTreatyNationality
+      ) {
+        score = Math.min(score, 15);
+      } else if (a.citizenship === "unknown" || a.citizenship === "other") {
+        score -= 5;
+      }
       if (a.investment === "none" || a.funds === "no") score -= 20;
-      if (statusProblem) score -= 10;
-      if (seriousHistory) score -= 8;
+      if (statusProblem) score -= 12;
+      if (seriousHistory) score -= 10;
       return clampScore(score);
     }
 
     case "f1": {
-      if (goal !== "study") return 0;
-      score = 12;
+      const f1Secondary =
+        goal === "work" &&
+        a.age === "18-24" &&
+        !achievement &&
+        a.funds !== "no";
+      if (goal !== "study" && !f1Secondary) return 0;
+
+      score = goal === "study" ? 14 : 8;
       if (a.studyOffer === "yes") score += 25;
       else if (a.studyOffer === "applying") score += 14;
       else if (a.studyOffer === "planning") score += 5;
       if (a.i20 === "yes") score += 24;
       else if (a.i20 === "pending") score += 12;
-      if (hasFunds) score += 14;
+      if (hasFunds) score += 16;
       else if (a.funds === "some") score += 5;
       if (validPassport) score += 5;
       if (hasDegree) score += 3;
       if (a.studyOffer === "no") score -= 8;
       if (a.i20 === "no") score -= 5;
-      if (a.funds === "no") score -= 18;
+      if (a.funds === "no") score = Math.min(score, 25);
       if (a.passport === "no") score -= 20;
       if (statusProblem) score -= 18;
       if (seriousHistory) score -= 10;
@@ -1207,20 +1287,30 @@ function getRouteScore(id: string, a: Answers): number {
     }
 
     case "j1": {
-      if (goal !== "exchange") return 0;
-      score = 12;
+      const j1Relevant =
+        goal === "exchange" ||
+        (goal === "study" && a.funds === "no") ||
+        (goal === "work" && a.age === "18-24" && !achievement);
+      if (!j1Relevant) return 0;
+
+      score = goal === "exchange" ? 16 : 10;
       if (hasDegree) score += 10;
       if (experienced) score += 8;
-      if (a.occupation === "science" || a.occupation === "education" || a.occupation === "health") {
+      if (
+        a.occupation === "science" ||
+        a.occupation === "education" ||
+        a.occupation === "health" ||
+        a.occupation === "it"
+      ) {
         score += 10;
       }
-      if (someEnglish) score += 5;
-      if (hasFunds) score += 5;
+      if (someEnglish) score += 6;
+      if (hasFunds) score += 6;
       if (validPassport) score += 5;
       if (a.studyOffer === "yes" || a.studyOffer === "applying") score += 10;
       if (a.passport === "no") score -= 18;
       if (statusProblem) score -= 15;
-      if (seriousHistory) score -= 8;
+      if (seriousHistory) score -= 10;
       return clampScore(score);
     }
 
@@ -1245,7 +1335,7 @@ function getRouteScore(id: string, a: Answers): number {
       if (a.passport === "no") score -= 25;
       if (a.passport === "renewal") score -= 8;
       if (seriousHistory) score -= 15;
-      if (a.immigrationHistory === "refusal") score -= 5;
+      if (a.immigrationHistory === "refusal") score -= 8;
       if (statusProblem) score -= 12;
       return clampScore(score, 85);
     }
@@ -1253,15 +1343,16 @@ function getRouteScore(id: string, a: Answers): number {
     case "esta": {
       if (goal !== "visit") return 0;
       if (a.visitDuration !== "short") return 0;
-      if (!["eu", "uk", "au", "nz", "jp", "kr"].includes(a.citizenship)) return 0;
+      if (!VWP_CITIZENSHIPS.has(a.citizenship)) return 0;
       if (a.travelPurpose === "work" || a.travelPurpose === "study") return 0;
       score = 38;
       if (validPassport) score += 18;
-      if (a.travelPurpose === "tourism" || a.travelPurpose === "business") score += 8;
+      if (a.travelPurpose === "tourism" || a.travelPurpose === "business") {
+        score += 8;
+      }
       if (someFunds) score += 5;
       if (seriousHistory) score -= 30;
-      if (a.immigrationHistory === "refusal") score -= 10;
-      if (a.citizenship === "unknown") score -= 10;
+      if (a.immigrationHistory === "refusal") score -= 12;
       if (a.passport === "no") score -= 25;
       return clampScore(score, 85);
     }
@@ -1297,23 +1388,28 @@ function getRouteScore(id: string, a: Answers): number {
     }
 
     case "dv": {
-      if (!["settle", "work"].includes(goal)) return 0;
+      if (!["settle", "work", "talent"].includes(goal)) return 0;
       if (a.lottery === "no" || a.lottery === "noteligible") return 0;
-      score = 20;
-      if (a.lottery === "eligible") score += 25;
-      if (a.lottery === "unknown") score += 10;
-      if (["school", "vocational", "bachelor", "master", "phd"].includes(a.education)) {
+      score = 18;
+      if (a.lottery === "eligible") score += 24;
+      if (a.lottery === "unknown") score += 8;
+      if (
+        ["school", "vocational", "bachelor", "master", "phd"].includes(
+          a.education
+        )
+      ) {
         score += 10;
       }
       if (["5-9", "10plus"].includes(a.workExperience)) score += 5;
       if (validPassport) score += 3;
-      if (a.lottery === "noteligible") score = 0;
       if (seriousHistory) score -= 12;
-      return clampScore(score, 65);
+      return clampScore(score, 62);
     }
 
     case "asylum": {
-      if (goal !== "protection" && !["yes", "unsure"].includes(a.protection)) return 0;
+      if (goal !== "protection" && !["yes", "unsure"].includes(a.protection)) {
+        return 0;
+      }
       score = a.protection === "yes" ? 65 : 35;
       if (a.protection === "skip") score = goal === "protection" ? 25 : 0;
       if (
@@ -1332,7 +1428,13 @@ function getRouteScore(id: string, a: Answers): number {
 
     case "change": {
       if (
-        !["uslegal", "usstudent", "uswork", "uspending", "usexpired"].includes(a.residence) &&
+        ![
+          "uslegal",
+          "usstudent",
+          "uswork",
+          "uspending",
+          "usexpired",
+        ].includes(a.residence) &&
         !["valid", "student", "work", "pending", "expired"].includes(a.status)
       ) {
         return 0;
@@ -1353,112 +1455,339 @@ function getRouteScore(id: string, a: Answers): number {
   }
 }
 
+function evaluateUsRoute(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): RouteEvaluation {
+  const score = getRouteScore(id, a);
+  const met: string[] = [];
+  const missing: string[] = [];
+  const blockers: string[] = [];
+  const text = (ru: string, en: string) => (isEnglish ? en : ru);
+
+  if (a.passport === "yes") {
+    met.push(text("Действующий паспорт", "Valid passport"));
+  } else if (a.passport === "no") {
+    blockers.push(text("Нет действующего паспорта", "No valid passport"));
+  }
+
+  if (a.status === "expired" || a.residence === "usexpired") {
+    blockers.push(
+      text(
+        "Истёкший или нарушенный статус в США",
+        "Expired or violated U.S. status"
+      )
+    );
+  }
+
+  if (
+    a.immigrationHistory &&
+    !["none", "unknown", ""].includes(a.immigrationHistory)
+  ) {
+    blockers.push(
+      text(
+        "Есть отказ или миграционное нарушение в истории",
+        "Prior visa refusal or immigration violation"
+      )
+    );
+  }
+
+  const hasDegree = ["bachelor", "master", "phd"].includes(a.education);
+  const achievement = ["international", "strong", "research"].includes(
+    a.talent
+  );
+  const treatyCitizen =
+    a.business === "treaty" ||
+    (Boolean(a.citizenship) && E2_TREATY_CITIZENSHIPS.has(a.citizenship));
+
+  if (id === "o1") {
+    met.push(
+      text(
+        "Не требуется высшее образование и не нужны средства на I-20",
+        "No university degree or F-1 tuition proof-of-funds required"
+      )
+    );
+    if (achievement) {
+      met.push(
+        text(
+          "Есть основа для критериев выдающихся достижений",
+          "Strong foundation for extraordinary ability criteria"
+        )
+      );
+    } else {
+      missing.push(
+        text(
+          "Нужно собрать доказательства по ≥3 из 8 критериев USCIS",
+          "Must document at least 3 of 8 USCIS O-1 criteria"
+        )
+      );
+    }
+    if (a.jobOffer === "yes" || a.sponsor === "yes") {
+      met.push(
+        text(
+          "Есть американский работодатель или петиционер",
+          "U.S. employer or petitioner identified"
+        )
+      );
+    } else {
+      missing.push(
+        text(
+          "Нужен американский работодатель, агент или собственная US-компания",
+          "Requires a U.S. employer, agent, or qualifying U.S. entity"
+        )
+      );
+    }
+  } else if (id === "eb1") {
+    if (achievement) {
+      met.push(
+        text(
+          "Возможна полная самопетиция (EB-1A) на грин-карту без работодателя и диплома",
+          "EB-1A allows full green card self-petition without a job offer or degree"
+        )
+      );
+    }
+    if (a.transfer === "yes") {
+      met.push(
+        text(
+          "Подходит корпоративный перевод руководителя/менеджера (EB-1C)",
+          "Qualifying multinational manager transfer track (EB-1C)"
+        )
+      );
+    }
+    missing.push(
+      text(
+        "Высокая планка: ≥3 из 10 критериев USCIS с доказанным масштабом влияния",
+        "High bar: 3+ of 10 USCIS criteria showing sustained acclaim/impact"
+      )
+    );
+  } else if (id === "eb2") {
+    met.push(
+      text(
+        "По ветке NIW возможна самопетиция без PERM-сертификации работодателя",
+        "EB-2 NIW allows self-petition without employer PERM labor certification"
+      )
+    );
+    if (["master", "phd"].includes(a.education)) {
+      met.push(
+        text("Степень магистра или PhD подходит под EB-2", "Advanced degree qualifies")
+      );
+    } else {
+      missing.push(
+        text(
+          "Требуется Master/PhD, Bachelor + 5 лет опыта или Exceptional Ability",
+          "Requires Master/PhD, Bachelor + 5 yrs experience, or Exceptional Ability"
+        )
+      );
+    }
+  } else if (id === "h1b") {
+    if (!hasDegree && a.workExperience !== "10plus") {
+      blockers.push(
+        text(
+          "Для H-1B нужен профильный бакалавр+ или ~12 лет эквивалентного опыта",
+          "H-1B requires a qualifying bachelor's+ or ~12 years progressive experience"
+        )
+      );
+    }
+    if (a.jobOffer === "no" && a.sponsor === "no") {
+      blockers.push(
+        text(
+          "Без оффера и работодателя-спонсора H-1B не подаётся",
+          "Employer job offer and sponsorship are mandatory for H-1B"
+        )
+      );
+    } else if (a.jobOffer !== "yes") {
+      missing.push(
+        text(
+          "Нужен оффер от работодателя в США и учёт годовой лотереи",
+          "U.S. job offer and H-1B cap lottery selection needed"
+        )
+      );
+    }
+  } else if (id === "e2") {
+    if (
+      a.citizenship &&
+      !["unknown", "other"].includes(a.citizenship) &&
+      !treatyCitizen
+    ) {
+      blockers.push(
+        text(
+          "У страны вашего гражданства нет договора E-2 с США (нужен второй паспорт договорной страны)",
+          "Your citizenship lacks an E-2 treaty with the U.S. (second treaty passport required)"
+        )
+      );
+    } else if (treatyCitizen) {
+      met.push(
+        text(
+          "Гражданство входит в список договорных стран E-2",
+          "Nationality qualifies under an E-2 treaty"
+        )
+      );
+    }
+    if (a.investment === "none" || a.funds === "no") {
+      blockers.push(
+        text("Нужен реальный капитал для бизнеса в США", "Substantial at-risk capital required")
+      );
+    }
+  } else if (id === "f1") {
+    if (a.funds === "no") {
+      blockers.push(
+        text(
+          "Для Form I-20 и визы F-1 обязательно подтвердить средства на 1 год учёбы и жизни (или спонсора)",
+          "Form I-20 and F-1 require liquid proof of funds for year 1 (or sponsor/scholarship)"
+        )
+      );
+    } else if (["yes", "sponsor"].includes(a.funds)) {
+      met.push(
+        text("Финансы или спонсор для I-20 отмечены", "Funding or sponsor for I-20 noted")
+      );
+    }
+    if (a.studyOffer !== "yes") {
+      missing.push(
+        text("Требуется зачисление и Form I-20 от учебного заведения", "School admission and Form I-20 needed")
+      );
+    }
+  } else if (id === "j1") {
+    missing.push(
+      text(
+        "Нужен аккредитованный спонсор программы обмена и проверка правила 212(e)",
+        "Approved J-1 program sponsor required; check 2-year home residency rule"
+      )
+    );
+  } else if (id === "eb5") {
+    if (a.investment === "800plus") {
+      met.push(text("Объём капитала от $800 000", "Capital threshold from $800,000 met"));
+    } else {
+      blockers.push(
+        text(
+          "Минимальный порог EB-5 — от $800 000 (TEA) или $1 050 000",
+          "Minimum EB-5 threshold is $800,000 (TEA) or $1,050,000"
+        )
+      );
+    }
+  }
+
+  let status: RouteStatus = "low";
+  if (score >= 65 && blockers.length === 0) {
+    status = "strong";
+  } else if (score >= 35) {
+    status = "conditional";
+  }
+
+  return { score, status, met, missing, blockers };
+}
+
 function getRouteWarning(id: string, a: Answers, isEnglish: boolean): string | null {
   const warning = (ru: string, en: string) => (isEnglish ? en : ru);
 
   if (id === "h1b") {
     return warning(
-      "Обычно нужны подходящая должность и петиция работодателя. Для многих заявлений действует лимит и отбор; проверьте актуальные правила USCIS.",
-      "A qualifying position and employer petition are generally required. Many cases are subject to a cap and selection; check current USCIS rules.",
+      "Обычно нужны подходящая должность, профильный бакалавриат+ (или ~12 лет опыта) и петиция работодателя с лотереей; проверьте актуальные правила USCIS.",
+      "Generally requires a specialty occupation offer, qualifying bachelor's+ (or ~12 yrs experience equivalent), and employer cap lottery petition."
     );
   }
   if (id === "l1") {
     return warning(
-      "L-1 предполагает перевод внутри квалифицирующей корпоративной группы, а не обычный найм сторонней компанией.",
-      "L-1 requires a qualifying intracompany transfer, not ordinary hiring by an unrelated company.",
+      "L-1 предполагает перевод внутри квалифицирующей корпоративной группы (после ≥1 года работы в ней), а не обычный найм сторонней компанией.",
+      "L-1 requires a qualifying intracompany transfer (typically after 1+ year abroad), not ordinary hiring by an unrelated company."
     );
   }
-  if (id === "o1" || id === "eb1") {
+  if (id === "o1") {
     return warning(
-      "Для этой категории нужны документальные доказательства, соответствующие конкретным юридическим критериям. Обычного диплома или стажа может быть недостаточно.",
-      "This category requires documentary evidence meeting specific legal criteria. A degree or work experience alone may be insufficient.",
+      "Для O-1A не нужен диплом вуза и не требуется показывать деньги на счёте (как на F-1), но нужен американский петиционер/агент и доказательства по ≥3 критериям USCIS.",
+      "O-1A does not require a degree or tuition bank funds, but requires a U.S. petitioner/agent and documentary proof of 3+ USCIS criteria."
+    );
+  }
+  if (id === "eb1") {
+    return warning(
+      "EB-1A допускает полную самопетицию на грин-карту без работодателя и диплома, но предъявляет очень высокую планку доказательств достижений.",
+      "EB-1A permits full green card self-petition without an employer or degree, but requires very strong documentary evidence."
     );
   }
   if (id === "eb2") {
     return warning(
-      "Проверьте требования к степени или исключительным способностям. Для National Interest Waiver действуют отдельные критерии; баллы анкеты их не заменяют.",
-      "Check the degree or exceptional-ability criteria. National Interest Waiver cases have separate legal tests; questionnaire scores do not replace them.",
+      "Проверьте требования к степени или исключительным способностям. Для National Interest Waiver (самопетиция) действуют три критерия Dhanasar.",
+      "Check degree or exceptional-ability criteria. National Interest Waiver self-petitions apply the three-prong Dhanasar test."
     );
   }
   if (id === "eb3") {
     return warning(
-      "Как правило, нужен работодатель, постоянная вакансия и выполнение процедур трудовой сертификации, если применимо. Проверьте очередь Visa Bulletin.",
-      "An employer, permanent position and labor-certification process are generally required where applicable. Check the Visa Bulletin.",
+      "Как правило, нужен работодатель, постоянная вакансия и трудовая сертификация PERM. Проверьте очередь Visa Bulletin.",
+      "An employer, permanent job offer and PERM labor certification are generally required. Check the Visa Bulletin."
     );
   }
   if (id === "eb5") {
     return warning(
-      "Инвестиционная сумма сама по себе не даёт права на грин-карту. Нужны квалифицирующая инвестиция, создание рабочих мест и подтверждение происхождения средств.",
-      "Investment capital alone does not qualify you for a green card. A qualifying investment, job creation and lawful source of funds must be established.",
+      "Инвестиционная сумма сама по себе не даёт права на грин-карту. Нужны квалифицирующая инвестиция от $800k, создание 10 рабочих мест и легальный источник средств.",
+      "Capital alone does not qualify you. A qualifying $800k+ investment, 10 jobs and lawful source of funds must be documented."
     );
   }
   if (id === "e2") {
     return warning(
-      "Сначала проверьте, допускает ли договор E-2 граждан вашей страны. Требуются реальная инвестиция и действующее предприятие; E-2 не является прямой грин-картой.",
-      "First check whether your nationality qualifies under an E-2 treaty. A real investment and operating enterprise are required; E-2 is not a direct green-card route.",
+      "Граждане РФ, Беларуси и ряда других стран без договора E-2 не могут податься напрямую без второго гражданства договорной страны.",
+      "Nationals of countries without an E-2 treaty (such as Russia or Belarus) cannot apply directly without a qualifying second treaty nationality."
     );
   }
   if (id === "f1") {
     return warning(
-      "Обычно необходимы зачисление, Form I-20, SEVIS и подтверждение финансов. Учёба по туристическому статусу обычно не подходит для программы с зачётами или степенью.",
-      "Admission, Form I-20, SEVIS and financial evidence are generally required. Visitor status is generally not suitable for credit-bearing or degree study.",
+      "Необходимы зачисление, Form I-20, SEVIS и обязательное подтверждение финансов на первый год обучения и жизни.",
+      "Admission, Form I-20, SEVIS and mandatory financial proof for year 1 tuition and living expenses are required."
     );
   }
   if (id === "j1") {
     return warning(
       "Нужна утверждённая программа и спонсор. В некоторых случаях применяется требование двухлетнего физического присутствия в стране проживания после программы.",
-      "An approved program and sponsor are required. In some cases, a two-year home-country physical presence requirement applies after the program.",
+      "An approved program and sponsor are required. In some cases, a two-year home-country physical presence requirement applies after the program."
     );
   }
   if (id === "b1b2") {
     if (a.travelPurpose === "work" || a.travelPurpose === "study") {
       return warning(
         "Работа и полноценная учёба обычно не разрешены по B-1/B-2. Изучите рабочие или студенческие категории.",
-        "Employment and full-time study are generally not permitted on B-1/B-2. Explore work or student categories.",
+        "Employment and full-time study are generally not permitted on B-1/B-2. Explore work or student categories."
       );
     }
     return warning(
-      "Нужно доказать соответствие требованиям временного визита. Решение зависит от индивидуальных обстоятельств; приглашение от родственника само по себе не гарантирует визу.",
-      "You must establish eligibility for a temporary visit. The decision depends on individual circumstances; an invitation from a relative does not guarantee a visa.",
+      "Нужно доказать связи со страной проживания и временный характер визита; приглашение само по себе не гарантирует визу.",
+      "You must establish home ties and temporary intent; an invitation alone does not guarantee a visa."
     );
   }
   if (id === "esta") {
     return warning(
-      "ESTA доступна только подходящим путешественникам по Visa Waiver Program. Она не разрешает работу или постоянное проживание и не гарантирует допуск в США.",
-      "ESTA is only available to qualifying Visa Waiver Program travelers. It does not authorize work or permanent residence and does not guarantee admission.",
+      "ESTA доступна только гражданам стран Visa Waiver Program. Она не разрешает работу или длительную учёбу и не гарантирует въезд.",
+      "ESTA is only for Visa Waiver Program nationals. It does not authorize work or degree study and does not guarantee entry."
     );
   }
   if (id === "family") {
     return warning(
-      "Категория зависит от точного родства и статуса спонсора. Для некоторых родственников предусмотрены длительные очереди; брак или родство необходимо подтвердить.",
-      "The category depends on the exact relationship and sponsor status. Some relatives face long queues; the relationship must be documented.",
+      "Категория зависит от точного родства и статуса спонсора. Для многих категорий родственников действуют многолетние очереди.",
+      "The category depends on exact family relationship and sponsor status; multi-year queues apply to several categories."
     );
   }
   if (id === "k1") {
     return warning(
-      "K-1 предназначена для жениха или невесты гражданина США. Нужно выполнить правила петиции, отношений и дальнейшего оформления после въезда.",
-      "K-1 is for the fiancé(e) of a U.S. citizen. Petition, relationship and post-entry requirements must be met.",
+      "K-1 предназначена для жениха/невесты гражданина США. Нужно подтвердить личную встречу за последние 2 года и дальнейшее оформление после въезда.",
+      "K-1 is for the fiancé(e) of a U.S. citizen; in-person meeting rules and post-entry adjustment apply."
     );
   }
   if (id === "dv") {
     return warning(
-      "Проверьте официальный список стран и требования именно для текущего года. Отбор не гарантирует визу; не доверяйте обещаниям гарантированного выигрыша.",
-      "Check the official country list and requirements for the current year. Selection does not guarantee a visa; beware of guaranteed-win claims.",
+      "Участие определяется по стране рождения и правилам конкретного года отбора. Не доверяйте обещаниям гарантированного выигрыша.",
+      "Eligibility depends on country of birth and annual DV rules. Selection does not guarantee a visa."
     );
   }
   if (id === "asylum") {
     return warning(
-      "Результат не определяет право на убежище. Имеют значение конкретные факты, применимые правовые критерии, сроки и место нахождения заявителя.",
-      "This result does not determine asylum eligibility. Specific facts, legal criteria, deadlines and the applicant's location matter.",
+      "Результат не определяет право на убежище. Имеют значение конкретные факты, сроки и местонахождение заявителя.",
+      "This result does not determine asylum eligibility. Specific facts, deadlines and applicant location matter."
     );
   }
   if (id === "change") {
     return warning(
-      "Возможность изменить или продлить статус зависит от категории и истории пребывания. При истёкшем статусе или нарушениях как можно скорее получите квалифицированную консультацию.",
-      "The ability to change or extend status depends on the category and immigration history. If status expired or was violated, seek qualified advice promptly.",
+      "Возможность изменить или продлить статус зависит от категории и истории пребывания; при просрочке нужна индивидуальная юридическая консультация.",
+      "Status change or extension depends on your visa category and history; seek qualified legal advice if status expired."
     );
   }
-
   return null;
 }
 
@@ -1470,6 +1799,7 @@ export const usQuizConfig: CountryQuizConfig = {
   routes: ROUTES,
   copy: { ru: tRu, en: tEn },
   getRouteScore,
+  evaluateRoute: evaluateUsRoute,
   getRouteWarning,
   officialLinks: {
     noticeUrl: "https://travel.state.gov/content/travel/en/us-visas.html",

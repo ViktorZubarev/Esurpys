@@ -202,6 +202,9 @@ export function isQuestionVisible(
 
   if (WORK_ONLY_FIELDS.has(id)) {
     if (!WORK_GOALS.has(goal)) return false;
+    if (goal === "talent" && (id === "transfer" || id === "salary")) {
+      return false;
+    }
     return applySubFieldDependencies(id, answers);
   }
 

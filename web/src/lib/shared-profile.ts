@@ -80,15 +80,53 @@ export function mapWorldToCountryAnswers(
     }
   }
 
+  if (world.age) {
+    if (countryId === "us") {
+      if (world.age === "18-29") mapped.age = "18-24";
+      else if (world.age === "30-35") mapped.age = "25-34";
+      else if (world.age === "36-44") mapped.age = "35-44";
+      else if (world.age === "45plus") mapped.age = "45-54";
+      else mapped.age = world.age;
+    } else {
+      mapped.age = world.age;
+    }
+  }
+
   if (world.goal) {
     if (world.goal === "permanent") mapped.goal = "settle";
     else if (world.goal === "temporary") mapped.goal = "visit";
     else mapped.goal = world.goal;
   }
 
+  if (world.language) {
+    mapped.english = world.language;
+  }
+
+  if (world.education) {
+    mapped.education = world.education;
+  }
+
   if (world.job === "offer") mapped.jobOffer = "yes";
   else if (world.job === "none" || world.job === "unskilled") {
     mapped.jobOffer = "no";
+  }
+
+  if (world.occupation) {
+    mapped.occupation = world.occupation;
+  }
+
+  if (world.talent) {
+    mapped.talent = world.talent;
+  }
+
+  if (
+    countryId === "us" &&
+    world.talent &&
+    ["international", "strong", "research"].includes(world.talent) &&
+    world.job !== "offer" &&
+    (!world.goal || world.goal === "work" || world.goal === "permanent")
+  ) {
+    mapped.goal = "talent";
   }
 
   if (world.experience === "none" || world.experience === "under2") {
@@ -111,6 +149,7 @@ export function mapWorldToCountryAnswers(
 
   return mapped;
 }
+
 export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   const text = note.toLowerCase();
   const parsed: WorldProfileAnswers = {};
@@ -131,13 +170,14 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   const ageMatch = text.match(/\b(1[6-9]|[2-6][0-9])\s*(?:лет|года|год|yo|y\.o\.|years?)?\b/);
   if (ageMatch) {
     const age = Number(ageMatch[1]);
-    if (age < 30) parsed.age = "18-29";
+    if (age < 18) parsed.age = "under18";
+    else if (age < 30) parsed.age = "18-29";
     else if (age <= 35) parsed.age = "30-35";
     else if (age <= 44) parsed.age = "36-44";
     else parsed.age = "45plus";
   }
 
-  if (/мало денег|без денег|нет денег|ограничен|небольш.*бюджет|малый бюджет|low budget|limited|no money/.test(text)) {
+  if (/мало денег|мало дененг|без денег|нет денег|ограничен|небольш.*бюджет|малый бюджет|low budget|limited|no money/.test(text)) {
     parsed.funds = "low";
   } else if (/спонсор|sponsor|оплатит/.test(text)) {
     parsed.funds = "sponsor";
@@ -147,30 +187,54 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
     parsed.funds = "medium";
   }
 
+  if (
+    /o-?1|eb-?1|niw|международн.*наград|миллион.*пользовател|forbes|techcrunch|y combinator|международн.*признан/.test(
+      text
+    )
+  ) {
+    parsed.talent = "international";
+  } else if (
+    /больш\w*\s+проект|крупн\w*\s+проект|свой\s+проект|собственн\w*\s+проект|пользовател|аудитор|трафик|скачиван|выручк|стартап|опенсорс|open[- ]?source|github|наград|приз[её]р|победител|хакатон|публикац|сми|major project|active users|traction|startup|award/.test(
+      text
+    )
+  ) {
+    parsed.talent = "strong";
+  } else if (/научн|исследован|патент|research|phd/.test(text)) {
+    parsed.talent = "research";
+  }
+
   const wantsStudy =
     /f-?1|учусь|уч[её]б|студент|вуз|универ|магистрат|бакалавриат|ausbildung|study|student/.test(
       text
     );
-
   if (wantsStudy) {
     parsed.goal = "study";
     parsed.study = "yes";
   } else if (/семь|жен|муж|брак|партн[её]р|spouse|partner|family/.test(text)) {
     parsed.goal = "family";
-  } else if (/бизнес|стартап|entrepreneur|business|инвест/.test(text)) {
+  } else if (/бизнес|инвест|entrepreneur|business/.test(text)) {
     parsed.goal = "business";
     parsed.job = "business";
   } else if (/туризм|временно|поездка|visit|temporary/.test(text)) {
     parsed.goal = "temporary";
   } else if (text.trim().length > 0) {
     parsed.goal = "work";
-    if (parsed.age === "18-29") parsed.study = "maybe";
+    if (parsed.age === "18-29" && !parsed.talent) parsed.study = "maybe";
   }
 
   if (/оффер|offer|приглашение на работу/.test(text)) {
     parsed.job = "offer";
   } else if (/программист|разработ|айти|\bit\b|software|developer|engineer|дизайнер|аналитик|врач|инженер/.test(text)) {
     parsed.job = "skilled";
+    if (/программист|разработ|айти|\bit\b|software|developer/.test(text)) {
+      parsed.occupation = "it";
+    } else if (/инженер|engineer/.test(text)) {
+      parsed.occupation = "engineering";
+    } else if (/врач|медик|doctor|health/.test(text)) {
+      parsed.occupation = "health";
+    } else if (/дизайнер|художник|музык|артист|дизайн|design|art/.test(text)) {
+      parsed.occupation = "arts";
+    }
   } else if (/удален|удалён|фриланс|remote|freelance/.test(text)) {
     parsed.job = "remote";
   }
