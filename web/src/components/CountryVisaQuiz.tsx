@@ -369,6 +369,8 @@ export default function CountryVisaQuiz({
               name: getRouteField(route, "title", isEnglish),
               score: route.score,
               status: route.evaluation.status,
+              missing: route.evaluation.missing,
+              blockers: route.evaluation.blockers,
               warning:
                 config.getRouteWarning(route.id, answers, isEnglish) ??
                 undefined,
@@ -635,22 +637,47 @@ export default function CountryVisaQuiz({
                         {(route.evaluation.met.length > 0 ||
                           route.evaluation.missing.length > 0 ||
                           route.evaluation.blockers.length > 0) && (
-                          <div className="mt-3 space-y-1.5 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-xs">
-                            {route.evaluation.met.map((item) => (
-                              <p key={item} className="text-emerald-300">
-                                ✓ {item}
-                              </p>
-                            ))}
-                            {route.evaluation.missing.map((item) => (
-                              <p key={item} className="text-amber-200">
-                                ○ {item}
-                              </p>
-                            ))}
-                            {route.evaluation.blockers.map((item) => (
-                              <p key={item} className="text-rose-300">
-                                ! {item}
-                              </p>
-                            ))}
+                          <div className="mt-3 space-y-2.5 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-xs">
+                            {route.evaluation.met.length > 0 && (
+                              <div className="space-y-1">
+                                <p className="font-semibold text-emerald-300">
+                                  {isEnglish ? "What fits:" : "Что подходит:"}
+                                </p>
+                                {route.evaluation.met.map((item) => (
+                                  <p key={item} className="text-emerald-200/90">
+                                    ✓ {item}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                            {route.evaluation.missing.length > 0 && (
+                              <div className="space-y-1">
+                                <p className="font-semibold text-amber-300">
+                                  {isEnglish
+                                    ? "What is missing:"
+                                    : "Чего не хватает:"}
+                                </p>
+                                {route.evaluation.missing.map((item) => (
+                                  <p key={item} className="text-amber-200/90">
+                                    ○ {item}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
+                            {route.evaluation.blockers.length > 0 && (
+                              <div className="space-y-1">
+                                <p className="font-semibold text-rose-300">
+                                  {isEnglish
+                                    ? "Key blockers / risks:"
+                                    : "Причины ограничений / риски:"}
+                                </p>
+                                {route.evaluation.blockers.map((item) => (
+                                  <p key={item} className="text-rose-200/90">
+                                    ! {item}
+                                  </p>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         )}
 

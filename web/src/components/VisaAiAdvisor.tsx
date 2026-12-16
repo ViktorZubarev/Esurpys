@@ -8,6 +8,8 @@ export type AiRouteInput = {
   score: number;
   status?: string;
   warning?: string;
+  missing?: string[];
+  blockers?: string[];
 };
 
 type AiTopRoute = {
@@ -16,6 +18,8 @@ type AiTopRoute = {
   alternativeVisas?: string;
   matchPercent: number;
   why: string;
+  matchedFactors?: string[];
+  missingFactors?: string[];
 };
 
 type AiQuestion = {
@@ -53,15 +57,12 @@ type VisaAiAdvisorProps = {
 };
 
 const MAX_ROUNDS = 2;
-
 const WAVE_DELAYS_MS = [0, 800, 1600] as const;
-
 const MODELS_DEFAULT: readonly PreferredModel[] = [
   "gemini-4-hydrogen",
   "gemini-3.1-flash-lite",
   "gemini-3.1-flash-lite",
 ];
-
 const MODELS_LITE_FIRST: readonly PreferredModel[] = [
   "gemini-3.1-flash-lite",
   "gemini-4-hydrogen",
@@ -73,9 +74,9 @@ const TEXT = {
     badge: "БЕСПЛАТНЫЙ ИИ-СОВЕТНИК",
     title: "ИИ-подбор виз и важные нюансы",
     subtitle:
-      "Опишите ситуацию в двух словах или сразу нажмите кнопку — ИИ оценит шансы в процентах по всем 6 странам и проведёт 2 коротких раунда уточняющих вопросов.",
+      "Опишите ситуацию в двух словах или сразу нажмите кнопку — ИИ оценит шансы в процентах, покажет что уже подходит и чего не хватает, и проведёт 2 коротких раунда вопросов.",
     notePlaceholder:
-      "Например: 20 лет, программист из РФ, учусь, мало денег (интересует в т.ч. учёба/F-1)...",
+      "Например: 20 лет, программист из РФ, свой крупный проект с пользователями, нет диплома...",
     startBtn: "Спросить ИИ",
     cancelBtn: "Отменить",
     nextRoundBtn: "Перейти к раунду 2 (уточнить детали) →",
@@ -89,6 +90,8 @@ const TEXT = {
       "Сервер не успел ответить вовремя. Нажмите «Повторить сейчас» или посчитайте по правилам сайта.",
     topRoutesWorld: "Оценка по всем 6 странам (в %)",
     topRoutesCountry: "Подходящие маршруты по стране (в %)",
+    matchedLabel: "Что уже подходит:",
+    missingLabel: "Чего не хватает / причины:",
     altVisasLabel: "Также рассмотреть:",
     nuances: "Важные нюансы и подводные камни",
     finance: "Финансовые требования (ориентир)",
@@ -111,9 +114,9 @@ const TEXT = {
     badge: "FREE AI ADVISOR",
     title: "AI Visa Match & Key Nuances",
     subtitle:
-      "Describe your situation briefly or click the button — AI estimates percentage fit across all 6 countries and runs 2 short rounds of clarifying questions.",
+      "Describe your situation briefly or click the button — AI estimates percentage fit, explains what fits and what is missing, and runs 2 short clarifying rounds.",
     notePlaceholder:
-      "Example: 20yo software developer, student, limited budget (also open to F-1 / study)...",
+      "Example: 20yo software engineer, big product with active users, no bachelor's degree...",
     startBtn: "Ask AI Advisor",
     cancelBtn: "Cancel",
     nextRoundBtn: "Continue to Round 2 →",
@@ -127,6 +130,8 @@ const TEXT = {
       "The server did not respond in time. Please retry or calculate using site rules.",
     topRoutesWorld: "Match Across All 6 Countries (%)",
     topRoutesCountry: "Matching Routes for This Country (%)",
+    matchedLabel: "What fits:",
+    missingLabel: "Missing / key hurdles:",
     altVisasLabel: "Also consider:",
     nuances: "Important Nuances & Pitfalls",
     finance: "Financial Expectations (High-Level)",
@@ -202,7 +207,6 @@ export default function VisaAiAdvisor({
   const [round, setRound] = useState(1);
   const [history, setHistory] = useState<FollowUpQA[]>([]);
   const [followUps, setFollowUps] = useState<Record<string, string>>({});
-
   const preferLiteRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -273,6 +277,9 @@ export default function VisaAiAdvisor({
             routesSummary: routesSummary.slice(0, 6).map((r) => ({
               name: r.name,
               score: r.score,
+              status: r.status,
+              missing: r.missing?.slice(0, 3),
+              blockers: r.blockers?.slice(0, 3),
             })),
             followUpAnswers: mergedHistory,
           }),
@@ -462,7 +469,7 @@ export default function VisaAiAdvisor({
       )}
 
       {result && (
-        <div className="mt-6 space-y-6 border-t border-white/10 pt-6">
+        <div className="mt-6 space-y-5">
           <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5">
             <h3 className="text-lg font-bold text-white">{result.headline}</h3>
             <p className="mt-2 text-sm leading-6 text-slate-300">
@@ -626,6 +633,13 @@ export default function VisaAiAdvisor({
                     0,
                     Math.min(100, Math.round(Number(route.matchPercent) || 0))
                   );
+                  const matchedList = Array.isArray(route.matchedFactors)
+                    ? route.matchedFactors.filter(Boolean)
+                    : [];
+                  const missingList = Array.isArray(route.missingFactors)
+                    ? route.missingFactors.filter(Boolean)
+                    : [];
+
                   return (
                     <div
                       key={`${idx}-${route.country ?? ""}-${route.name}`}
@@ -663,6 +677,35 @@ export default function VisaAiAdvisor({
                       <p className="mt-2.5 text-xs leading-5 text-slate-300">
                         {route.why}
                       </p>
+
+                      {(matchedList.length > 0 || missingList.length > 0) && (
+                        <div className="mt-2.5 space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5 text-[11px] leading-4">
+                          {matchedList.length > 0 && (
+                            <div className="space-y-1">
+                              <p className="font-semibold text-emerald-300">
+                                {t.matchedLabel}
+                              </p>
+                              {matchedList.map((item) => (
+                                <p key={item} className="text-emerald-200/90">
+                                  ✓ {item}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {missingList.length > 0 && (
+                            <div className="space-y-1">
+                              <p className="font-semibold text-amber-300">
+                                {t.missingLabel}
+                              </p>
+                              {missingList.map((item) => (
+                                <p key={item} className="text-amber-200/90">
+                                  ○ {item}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
 
                       {route.alternativeVisas && (
                         <p className="mt-2 text-[11px] leading-4 text-cyan-300/90">

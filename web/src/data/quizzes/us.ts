@@ -1019,6 +1019,8 @@ const E2_TREATY_CITIZENSHIPS = new Set([
   "kz",
   "am",
   "ge",
+  "ph",
+  "mx",
   "gb",
   "de",
   "fr",
@@ -1027,10 +1029,20 @@ const E2_TREATY_CITIZENSHIPS = new Set([
   "nz",
   "jp",
   "kr",
-  "mx",
 ]);
 
 const VWP_CITIZENSHIPS = new Set(["gb", "de", "fr", "au", "nz", "jp", "kr"]);
+
+const DV_COMMONLY_INELIGIBLE = new Set([
+  "in",
+  "cn",
+  "mx",
+  "ph",
+  "br",
+  "gb",
+  "ca",
+  "kr",
+]);
 
 function getRouteScore(id: string, a: Answers): number {
   const goal = a.goal;
@@ -1096,12 +1108,19 @@ function getRouteScore(id: string, a: Answers): number {
         ["work", "settle", "talent", "business"].includes(goal) ||
         (goal === "study" && achievement);
       if (!eb1Goal) return 0;
-      if (!achievement && a.transfer !== "yes") return 0;
+      if (
+        !achievement &&
+        a.transfer !== "yes" &&
+        !(goal === "talent" && a.talent === "potential")
+      ) {
+        return 0;
+      }
 
       score = goal === "talent" ? 22 : 16;
       if (a.talent === "international") score += 52;
       if (a.talent === "strong") score += 38;
       if (a.talent === "research") score += 36;
+      if (a.talent === "potential") score += 6;
       if (a.transfer === "yes") score += 28;
       if (a.transfer === "maybe") score += 10;
       if (a.education === "phd") score += 6;
@@ -1143,7 +1162,10 @@ function getRouteScore(id: string, a: Answers): number {
     }
 
     case "h1b": {
-      if (!["work", "settle"].includes(goal)) return 0;
+      const h1bGoal =
+        ["work", "settle"].includes(goal) ||
+        (goal === "talent" && job && hasDegree);
+      if (!h1bGoal) return 0;
       if (a.occupation === "none") return 0;
       score = 10;
       if (job) score += 24;
@@ -1179,6 +1201,7 @@ function getRouteScore(id: string, a: Answers): number {
       else if (experienced) score += 7;
       if (a.occupation === "business") score += 7;
       if (job) score += 3;
+      if (a.workExperience === "none") score = Math.min(score, 15);
       if (statusProblem) score -= 12;
       if (seriousHistory) score -= 8;
       return clampScore(score);
@@ -1335,7 +1358,7 @@ function getRouteScore(id: string, a: Answers): number {
       if (a.passport === "no") score -= 25;
       if (a.passport === "renewal") score -= 8;
       if (seriousHistory) score -= 15;
-      if (a.immigrationHistory === "refusal") score -= 8;
+      if (a.immigrationHistory === "refusal") score -= 10;
       if (statusProblem) score -= 12;
       return clampScore(score, 85);
     }
@@ -1351,8 +1374,8 @@ function getRouteScore(id: string, a: Answers): number {
         score += 8;
       }
       if (someFunds) score += 5;
-      if (seriousHistory) score -= 30;
-      if (a.immigrationHistory === "refusal") score -= 12;
+      if (seriousHistory) score = Math.min(score, 12);
+      if (a.immigrationHistory === "refusal") score = Math.min(score, 22);
       if (a.passport === "no") score -= 25;
       return clampScore(score, 85);
     }
@@ -1400,8 +1423,14 @@ function getRouteScore(id: string, a: Answers): number {
       ) {
         score += 10;
       }
-      if (["5-9", "10plus"].includes(a.workExperience)) score += 5;
+      if (["2-4", "5-9", "10plus"].includes(a.workExperience)) score += 5;
       if (validPassport) score += 3;
+      if (a.citizenship && DV_COMMONLY_INELIGIBLE.has(a.citizenship)) {
+        score = Math.min(score, 18);
+      }
+      if (a.education === "none" && !["2-4", "5-9", "10plus"].includes(a.workExperience)) {
+        score = Math.min(score, 15);
+      }
       if (seriousHistory) score -= 12;
       return clampScore(score, 62);
     }
@@ -1420,7 +1449,7 @@ function getRouteScore(id: string, a: Answers): number {
       ) {
         score += 8;
       }
-      if (a.residence === "outside") score -= 5;
+      if (a.residence === "outside") score -= 15;
       if (a.residence === "usexpired") score += 2;
       if (a.protection === "no" && goal !== "protection") return 0;
       return clampScore(score, 75);
@@ -1444,7 +1473,9 @@ function getRouteScore(id: string, a: Answers): number {
       if (a.residence === "usstudent" || a.status === "student") score += 15;
       if (a.residence === "uswork" || a.status === "work") score += 15;
       if (a.residence === "uspending" || a.status === "pending") score += 8;
-      if (a.residence === "usexpired" || a.status === "expired") score -= 25;
+      if (a.residence === "usexpired" || a.status === "expired") {
+        score = Math.min(score, 18);
+      }
       if (seriousHistory) score -= 15;
       if (goal === "settle" || goal === "work" || goal === "study") score += 5;
       return clampScore(score, 80);
@@ -1470,6 +1501,10 @@ function evaluateUsRoute(
     met.push(text("Действующий паспорт", "Valid passport"));
   } else if (a.passport === "no") {
     blockers.push(text("Нет действующего паспорта", "No valid passport"));
+  } else if (a.passport === "renewal") {
+    missing.push(
+      text("Паспорт в процессе обновления", "Passport is being renewed")
+    );
   }
 
   if (a.status === "expired" || a.residence === "usexpired") {
@@ -1487,13 +1522,15 @@ function evaluateUsRoute(
   ) {
     blockers.push(
       text(
-        "Есть отказ или миграционное нарушение в истории",
-        "Prior visa refusal or immigration violation"
+        "Отказы или миграционные нарушения в истории (нужно раскрывать в анкете)",
+        "Prior visa refusal or immigration violation (must be disclosed)"
       )
     );
   }
 
   const hasDegree = ["bachelor", "master", "phd"].includes(a.education);
+  const experienced = ["2-4", "5-9", "10plus"].includes(a.workExperience);
+  const highlyExperienced = ["5-9", "10plus"].includes(a.workExperience);
   const achievement = ["international", "strong", "research"].includes(
     a.talent
   );
@@ -1501,169 +1538,615 @@ function evaluateUsRoute(
     a.business === "treaty" ||
     (Boolean(a.citizenship) && E2_TREATY_CITIZENSHIPS.has(a.citizenship));
 
-  if (id === "o1") {
-    met.push(
-      text(
-        "Не требуется высшее образование и не нужны средства на I-20",
-        "No university degree or F-1 tuition proof-of-funds required"
-      )
-    );
-    if (achievement) {
+  switch (id) {
+    case "o1": {
       met.push(
         text(
-          "Есть основа для критериев выдающихся достижений",
-          "Strong foundation for extraordinary ability criteria"
+          "Не требуется диплом вуза и не нужны деньги на I-20",
+          "No university degree or F-1 tuition proof-of-funds required"
         )
       );
-    } else {
+      if (achievement) {
+        met.push(
+          text(
+            "Есть база достижений для визы талантов O-1A/B",
+            "Strong achievement basis for O-1 extraordinary ability criteria"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужны доказательства минимум по 3 из 8 критериев USCIS (метрики, СМИ, награды, жюри, высокая роль)",
+            "Must document at least 3 of 8 USCIS O-1 criteria (traction, press, awards, judging, critical role)"
+          )
+        );
+      }
+      if (a.jobOffer === "yes" || a.sponsor === "yes") {
+        met.push(
+          text(
+            "Есть американский работодатель или петиционер",
+            "U.S. employer or petitioner identified"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужен американский работодатель, агент или собственная US-компания как петиционер",
+            "Requires a U.S. employer, agent, or founder-owned U.S. company as petitioner"
+          )
+        );
+      }
+      break;
+    }
+
+    case "eb1": {
+      if (achievement) {
+        met.push(
+          text(
+            "Возможна полная самопетиция (EB-1A) на грин-карту без работодателя и диплома",
+            "EB-1A allows full green card self-petition without an employer or degree"
+          )
+        );
+      }
+      if (a.transfer === "yes") {
+        met.push(
+          text(
+            "Подходит перевод руководителя/менеджера международной компании (EB-1C)",
+            "Qualifying multinational manager/executive transfer track (EB-1C)"
+          )
+        );
+      }
+      if (!achievement && a.transfer !== "yes") {
+        blockers.push(
+          text(
+            "Пока не отмечены сильные доказанные достижения (EB-1A) или перевод менеджера (EB-1C)",
+            "No strong documented achievements (EB-1A) or executive transfer (EB-1C) indicated yet"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Очень высокая планка EB-1A: ≥3 из 10 критериев USCIS + подтверждённое признание",
+            "High EB-1A bar: 3+ of 10 USCIS criteria + sustained national/international acclaim"
+          )
+        );
+      }
+      break;
+    }
+
+    case "eb2": {
+      met.push(
+        text(
+          "По ветке NIW возможна самопетиция без работодателя и PERM",
+          "EB-2 NIW allows self-petition without employer PERM labor certification"
+        )
+      );
+      if (["master", "phd"].includes(a.education)) {
+        met.push(
+          text(
+            "Степень магистра или PhD подходит под EB-2",
+            "Master's or PhD degree qualifies under EB-2"
+          )
+        );
+      } else if (a.education === "bachelor" && highlyExperienced) {
+        met.push(
+          text(
+            "Бакалавр + 5+ лет опыта эквивалентны продвинутой степени для EB-2",
+            "Bachelor's + 5+ yrs progressive experience qualifies for EB-2"
+          )
+        );
+      } else if (achievement) {
+        missing.push(
+          text(
+            "Без Master/PhD нужно доказать Exceptional Ability (≥3 из 7 критериев USCIS) для NIW",
+            "Without Master/PhD, must prove Exceptional Ability (3+ of 7 USCIS criteria) for NIW"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Не хватает степени Master/PhD (или Bachelor + 5 лет опыта) либо Exceptional Ability",
+            "Missing Master/PhD (or Bachelor + 5 yrs experience) or Exceptional Ability proof"
+          )
+        );
+      }
+      if (!a.jobOffer || a.jobOffer === "no") {
+        missing.push(
+          text(
+            "Без оффера подходит только ветка National Interest Waiver (обоснование пользы для США)",
+            "Without a job offer, only National Interest Waiver (national importance plan) works"
+          )
+        );
+      }
+      break;
+    }
+
+    case "h1b": {
+      if (hasDegree) {
+        met.push(
+          text(
+            "Есть высшее образование (бакалавр и выше)",
+            "Qualifying bachelor's+ degree available"
+          )
+        );
+      } else if (a.workExperience === "10plus") {
+        missing.push(
+          text(
+            "Без диплома потребуется формальная оценка опыта (~12 лет, 3 года работы = 1 год вуза)",
+            "Without a degree, formal credential evaluation (~12 yrs experience = degree) is required"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Не хватает диплома бакалавра+ (или ~12 лет профильного опыта)",
+            "Missing bachelor's+ degree (or ~12 yrs progressive specialty experience)"
+          )
+        );
+      }
+
+      if (a.jobOffer === "yes" && a.sponsor === "yes") {
+        met.push(
+          text(
+            "Есть оффер и готовность работодателя к спонсорству",
+            "Job offer and employer sponsorship confirmed"
+          )
+        );
+      } else if (a.jobOffer === "no" && a.sponsor === "no") {
+        blockers.push(
+          text(
+            "Нет предложения о работе и спонсора в США (самопетиция по H-1B невозможна)",
+            "No U.S. job offer or sponsor (H-1B self-petition is not allowed)"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужен оффер от работодателя в США и выигрыш в ежегодной лотерее H-1B (или cap-exempt вуз/НКО)",
+            "Requires U.S. employer offer and annual H-1B lottery selection (or cap-exempt employer)"
+          )
+        );
+      }
+      break;
+    }
+
+    case "l1": {
+      if (a.transfer === "yes") {
+        met.push(
+          text(
+            "Есть международная компания с офисом в США",
+            "Multinational company with U.S. office confirmed"
+          )
+        );
+      } else if (a.business === "existing") {
+        missing.push(
+          text(
+            "Для нового офиса в США (L-1A New Office) нужен действующий бизнес за рубежом и филиал в США",
+            "L-1A New Office requires active foreign company + U.S. subsidiary/affiliate setup"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Нет перевода внутри международной компании (L-1 не подходит для стороннего найма)",
+            "No qualifying intracompany transfer (L-1 does not cover unrelated employers)"
+          )
+        );
+      }
+
+      if (a.workExperience === "none") {
+        blockers.push(
+          text(
+            "Требуется минимум 1 год непрерывной работы в этой компании за пределами США за последние 3 года",
+            "Requires 1+ continuous year working for the qualifying entity abroad within last 3 years"
+          )
+        );
+      } else if (!experienced) {
+        missing.push(
+          text(
+            "Нужно подтвердить ≥1 год работы менеджером или узким специалистом в зарубежном филиале",
+            "Must verify 1+ year in a managerial or specialized-knowledge role abroad"
+          )
+        );
+      }
+      break;
+    }
+
+    case "eb3": {
+      if (a.jobOffer === "yes" && a.sponsor === "yes") {
+        met.push(
+          text(
+            "Есть постоянный оффер и спонсорство работодателя",
+            "Permanent job offer and sponsorship noted"
+          )
+        );
+      } else if (a.jobOffer === "no" && a.sponsor === "no") {
+        blockers.push(
+          text(
+            "Без работодателя, готового пройти сертификацию PERM, EB-3 недоступна",
+            "Employer PERM labor certification sponsorship is mandatory for EB-3"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужен работодатель в США, процесс PERM и ожидание квоты по Visa Bulletin",
+            "Requires U.S. employer sponsorship, PERM labor certification, and Visa Bulletin priority date"
+          )
+        );
+      }
+      if (!hasDegree && !experienced) {
+        missing.push(
+          text(
+            "Для Skilled/Professionals нужен бакалавр либо ≥2 года подтверждённого опыта (иначе очередь Other Workers)",
+            "Skilled/Professional tracks need a bachelor's or 2+ yrs experience (else slower Other Workers queue)"
+          )
+        );
+      }
+      break;
+    }
+
+    case "e2": {
+      if (
+        a.citizenship &&
+        !["unknown", "other"].includes(a.citizenship) &&
+        !treatyCitizen
+      ) {
+        blockers.push(
+          text(
+            "У страны вашего гражданства нет договора E-2 с США (нужен второй паспорт договорной страны)",
+            "Your citizenship lacks an E-2 treaty with the U.S. (a qualifying second treaty passport is required)"
+          )
+        );
+      } else if (treatyCitizen) {
+        met.push(
+          text(
+            a.business === "treaty" &&
+              a.citizenship &&
+              !E2_TREATY_CITIZENSHIPS.has(a.citizenship)
+              ? "Отмечено гражданство договорной страны E-2 (второй паспорт)"
+              : "Гражданство входит в список договорных стран E-2",
+            a.business === "treaty" &&
+              a.citizenship &&
+              !E2_TREATY_CITIZENSHIPS.has(a.citizenship)
+              ? "Qualifying E-2 treaty nationality noted (second passport)"
+              : "Nationality qualifies under a U.S. E-2 treaty"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Проверьте, входит ли ваше гражданство в список стран договора E-2",
+            "Verify whether your nationality has an active E-2 treaty"
+          )
+        );
+      }
+
+      if (a.investment === "none" || a.funds === "no") {
+        blockers.push(
+          text(
+            "Недостаточно капитала — нужны существенные собственные вложения в реальный бизнес США",
+            "Insufficient investment capital — substantial at-risk capital in an active U.S. business is required"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужен бизнес-план, запуск/покупка действующей компании и подтверждение легальности средств",
+            "Requires business plan, active U.S. enterprise investment, and lawful source of funds"
+          )
+        );
+      }
+      break;
+    }
+
+    case "eb5": {
+      if (a.investment === "800plus") {
+        met.push(
+          text(
+            "Доступен капитал от $800 000",
+            "Investment capital from $800,000 available"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Минимальный порог EB-5 — от $800 000 (TEA) или $1 050 000",
+            "Minimum EB-5 threshold is $800,000 (TEA) or $1,050,000"
+          )
+        );
+      }
       missing.push(
         text(
-          "Нужно собрать доказательства по ≥3 из 8 критериев USCIS",
-          "Must document at least 3 of 8 USCIS O-1 criteria"
+          "Обязательно подтвердить легальный источник капитала и создание ≥10 рабочих мест в США",
+          "Must prove lawful source of funds and creation of 10+ full-time U.S. jobs"
         )
       );
+      break;
     }
-    if (a.jobOffer === "yes" || a.sponsor === "yes") {
-      met.push(
-        text(
-          "Есть американский работодатель или петиционер",
-          "U.S. employer or petitioner identified"
-        )
-      );
-    } else {
+
+    case "f1": {
+      if (["yes", "sponsor"].includes(a.funds)) {
+        met.push(
+          text(
+            "Отмечены личные средства или финансовый спонсор под Form I-20",
+            "Personal funds or sponsor noted for Form I-20"
+          )
+        );
+      } else if (a.funds === "no") {
+        blockers.push(
+          text(
+            "Без выписки со счёта на первый год учёбы и жизни (или спонсора/полного гранта) Form I-20 и визу F-1 не выдадут",
+            "Without year-1 bank proof of funds (or sponsor/full scholarship), Form I-20 and F-1 cannot be approved"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужно подтвердить ликвидные средства под стоимость 1 года I-20",
+            "Liquid funds covering year-1 Form I-20 budget must be documented"
+          )
+        );
+      }
+
+      if (a.studyOffer === "yes" && a.i20 === "yes") {
+        met.push(
+          text(
+            "Есть зачисление и Form I-20",
+            "School admission and Form I-20 received"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужно зачисление в SEVP-школу/колледж/вуз, Form I-20, оплата SEVIS и подтверждение связей с родиной (214(b))",
+            "Requires SEVP school admission, Form I-20, SEVIS fee, and non-immigrant ties (INA 214(b))"
+          )
+        );
+      }
+      break;
+    }
+
+    case "j1": {
+      if (["yes", "sponsor", "some"].includes(a.funds)) {
+        met.push(
+          text(
+            "Есть базовое финансовое покрытие/спонсорство для обмена",
+            "Funding or program sponsorship base noted"
+          )
+        );
+      } else if (a.funds === "no") {
+        missing.push(
+          text(
+            "Нужна программа со стипендией/зарплатой (например Intern/Trainee/Research) или спонсор",
+            "Requires funded/paid exchange program (e.g., Intern/Trainee/Research) or sponsor"
+          )
+        );
+      }
       missing.push(
         text(
-          "Нужен американский работодатель, агент или собственная US-компания",
-          "Requires a U.S. employer, agent, or qualifying U.S. entity"
+          "Обязателен аккредитованный спонсор (DS-2019); проверьте правило 212(e) о возврате на 2 года",
+          "Designated J-1 sponsor (Form DS-2019) required; check if 2-year home residency rule 212(e) applies"
         )
       );
+      break;
     }
-  } else if (id === "eb1") {
-    if (achievement) {
-      met.push(
-        text(
-          "Возможна полная самопетиция (EB-1A) на грин-карту без работодателя и диплома",
-          "EB-1A allows full green card self-petition without a job offer or degree"
-        )
-      );
-    }
-    if (a.transfer === "yes") {
-      met.push(
-        text(
-          "Подходит корпоративный перевод руководителя/менеджера (EB-1C)",
-          "Qualifying multinational manager transfer track (EB-1C)"
-        )
-      );
-    }
-    missing.push(
-      text(
-        "Высокая планка: ≥3 из 10 критериев USCIS с доказанным масштабом влияния",
-        "High bar: 3+ of 10 USCIS criteria showing sustained acclaim/impact"
-      )
-    );
-  } else if (id === "eb2") {
-    met.push(
-      text(
-        "По ветке NIW возможна самопетиция без PERM-сертификации работодателя",
-        "EB-2 NIW allows self-petition without employer PERM labor certification"
-      )
-    );
-    if (["master", "phd"].includes(a.education)) {
-      met.push(
-        text("Степень магистра или PhD подходит под EB-2", "Advanced degree qualifies")
-      );
-    } else {
+
+    case "b1b2": {
+      if (a.citizenship === "ca") {
+        met.push(
+          text(
+            "Граждане Канады в большинстве случаев въезжают с кратким визитом без визы B-1/B-2",
+            "Canadian citizens are generally visa-exempt for short tourism/business visits"
+          )
+        );
+      }
+      if (a.travelPurpose === "work" || a.travelPurpose === "study") {
+        blockers.push(
+          text(
+            "Туристическая/деловая виза B-1/B-2 запрещает обычную работу и полноценную учёбу",
+            "B-1/B-2 prohibits ordinary employment and full-time degree study"
+          )
+        );
+      }
+      if (a.funds === "no") {
+        blockers.push(
+          text(
+            "Без подтверждения средств на поездку высокий риск отказа по ст. 214(b)",
+            "Lack of trip funds significantly increases INA 214(b) refusal risk"
+          )
+        );
+      }
       missing.push(
         text(
-          "Требуется Master/PhD, Bachelor + 5 лет опыта или Exceptional Ability",
-          "Requires Master/PhD, Bachelor + 5 yrs experience, or Exceptional Ability"
+          "На собеседовании нужно доказать прочные связи со страной проживания и обратный выезд",
+          "Must prove strong home-country ties and temporary visit intent at interview"
         )
       );
+      break;
     }
-  } else if (id === "h1b") {
-    if (!hasDegree && a.workExperience !== "10plus") {
-      blockers.push(
-        text(
-          "Для H-1B нужен профильный бакалавр+ или ~12 лет эквивалентного опыта",
-          "H-1B requires a qualifying bachelor's+ or ~12 years progressive experience"
-        )
-      );
-    }
-    if (a.jobOffer === "no" && a.sponsor === "no") {
-      blockers.push(
-        text(
-          "Без оффера и работодателя-спонсора H-1B не подаётся",
-          "Employer job offer and sponsorship are mandatory for H-1B"
-        )
-      );
-    } else if (a.jobOffer !== "yes") {
+
+    case "esta": {
+      if (VWP_CITIZENSHIPS.has(a.citizenship)) {
+        met.push(
+          text(
+            "Гражданство входит в Visa Waiver Program (до 90 дней)",
+            "Nationality participates in the Visa Waiver Program (up to 90 days)"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Гражданство не участвует в Visa Waiver Program (ESTA недоступна — нужна виза B-1/B-2)",
+            "Nationality is not in the Visa Waiver Program (ESTA unavailable; B-1/B-2 visa required)"
+          )
+        );
+      }
+      if (
+        a.immigrationHistory &&
+        !["none", "unknown", ""].includes(a.immigrationHistory)
+      ) {
+        blockers.push(
+          text(
+            "При прошлых отказах в визе или оверстее ESTA обычно отклоняется — потребуется B-1/B-2",
+            "Prior visa refusals or overstays typically disqualify ESTA — apply for B-1/B-2 instead"
+          )
+        );
+      }
       missing.push(
         text(
-          "Нужен оффер от работодателя в США и учёт годовой лотереи",
-          "U.S. job offer and H-1B cap lottery selection needed"
+          "Оформляется онлайн до вылета; не даёт права на работу и не продлевается внутри США",
+          "Electronic authorization before boarding; cannot be extended or used for employment"
         )
       );
+      break;
     }
-  } else if (id === "e2") {
-    if (
-      a.citizenship &&
-      !["unknown", "other"].includes(a.citizenship) &&
-      !treatyCitizen
-    ) {
-      blockers.push(
-        text(
-          "У страны вашего гражданства нет договора E-2 с США (нужен второй паспорт договорной страны)",
-          "Your citizenship lacks an E-2 treaty with the U.S. (second treaty passport required)"
-        )
-      );
-    } else if (treatyCitizen) {
-      met.push(
-        text(
-          "Гражданство входит в список договорных стран E-2",
-          "Nationality qualifies under an E-2 treaty"
-        )
-      );
-    }
-    if (a.investment === "none" || a.funds === "no") {
-      blockers.push(
-        text("Нужен реальный капитал для бизнеса в США", "Substantial at-risk capital required")
-      );
-    }
-  } else if (id === "f1") {
-    if (a.funds === "no") {
-      blockers.push(
-        text(
-          "Для Form I-20 и визы F-1 обязательно подтвердить средства на 1 год учёбы и жизни (или спонсора)",
-          "Form I-20 and F-1 require liquid proof of funds for year 1 (or sponsor/scholarship)"
-        )
-      );
-    } else if (["yes", "sponsor"].includes(a.funds)) {
-      met.push(
-        text("Финансы или спонсор для I-20 отмечены", "Funding or sponsor for I-20 noted")
-      );
-    }
-    if (a.studyOffer !== "yes") {
+
+    case "family": {
+      if (a.family === "uscitizen" || a.family === "lprspouse") {
+        met.push(
+          text(
+            "Есть супруг(а) в США — приоритетная категория семейного воссоединения",
+            "Qualifying spouse in the U.S. identified"
+          )
+        );
+      } else if (a.family === "sibling" || a.family === "otherrelative") {
+        missing.push(
+          text(
+            "Для братьев/сестёр (F4) действуют очереди 15+ лет; дальние родственники и партнёры без брака не спонсируются",
+            "Sibling petitions (F4) face 15+ year waits; distant relatives or unmarried partners cannot sponsor"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужна петиция I-130 от близкого родственника — гражданина или резидента США",
+            "Requires Form I-130 petition from a qualifying U.S. citizen or LPR relative"
+          )
+        );
+      }
       missing.push(
-        text("Требуется зачисление и Form I-20 от учебного заведения", "School admission and Form I-20 needed")
-      );
-    }
-  } else if (id === "j1") {
-    missing.push(
-      text(
-        "Нужен аккредитованный спонсор программы обмена и проверка правила 212(e)",
-        "Approved J-1 program sponsor required; check 2-year home residency rule"
-      )
-    );
-  } else if (id === "eb5") {
-    if (a.investment === "800plus") {
-      met.push(text("Объём капитала от $800 000", "Capital threshold from $800,000 met"));
-    } else {
-      blockers.push(
         text(
-          "Минимальный порог EB-5 — от $800 000 (TEA) или $1 050 000",
-          "Minimum EB-5 threshold is $800,000 (TEA) or $1,050,000"
+          "Спонсор должен подтвердить доход (Affidavit of Support I-864) и подлинность родства/брака",
+          "Sponsor must meet Affidavit of Support (I-864) income threshold and prove bona fide relationship"
         )
       );
+      break;
+    }
+
+    case "k1": {
+      if (a.family === "fiance" || a.family === "uscitizen") {
+        met.push(
+          text(
+            "Гражданин США может подать петицию I-129F на жениха/невесту",
+            "U.S. citizen petitioner is eligible to file Form I-129F"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Виза K-1 доступна только для жениха/невесты гражданина США (обладатели грин-карты подать K-1 не могут)",
+            "K-1 is strictly for U.S. citizen fiancés (green card holders cannot sponsor K-1)"
+          )
+        );
+      }
+      missing.push(
+        text(
+          "Обязательна личная встреча в последние 2 года и регистрация брака в течение 90 дней после въезда",
+          "Must prove in-person meeting within last 2 years and marry within 90 days of U.S. entry"
+        )
+      );
+      break;
+    }
+
+    case "dv": {
+      if (a.citizenship && DV_COMMONLY_INELIGIBLE.has(a.citizenship)) {
+        blockers.push(
+          text(
+            "Уроженцы этой страны в последние годы обычно не допускались к DV-лотерее (исключение — через страну рождения супруга/родителей)",
+            "Natives of this country have commonly been ineligible in recent DV years (unless claiming spouse/parent birth country)"
+          )
+        );
+      } else {
+        met.push(
+          text(
+            "Проверьте официальный список стран на текущий год подачи (по стране рождения)",
+            "Verify current-year eligible country list by country of birth"
+          )
+        );
+      }
+
+      if (
+        ["school", "vocational", "bachelor", "master", "phd"].includes(
+          a.education
+        ) ||
+        experienced
+      ) {
+        met.push(
+          text(
+            "Выполнено требование к среднему образованию или 2+ годам квалифицированного опыта",
+            "High school education or 2+ yrs qualifying work requirement appears met"
+          )
+        );
+      } else {
+        blockers.push(
+          text(
+            "Для DV-лотереи обязательно минимум законченное среднее образование или 2 года профильного стажа",
+            "DV requires at least a completed high school education or 2 years of qualifying skilled work"
+          )
+        );
+      }
+      break;
+    }
+
+    case "asylum": {
+      if (a.residence === "outside") {
+        blockers.push(
+          text(
+            "Убежище (Asylum I-589) подаётся только при физическом нахождении в США или на границе; из-за рубежа — только отдельные программы беженцев/пароля",
+            "Asylum (I-589) requires physical presence in the U.S. or at a port of entry; outside U.S. uses separate refugee/parole tracks"
+          )
+        );
+      } else {
+        met.push(
+          text(
+            "Нахождение в США соответствует базовому условию места подачи",
+            "Physical presence in the U.S. satisfies filing location baseline"
+          )
+        );
+      }
+      missing.push(
+        text(
+          "Нужны доказательства преследования по защищаемому признаку и соблюдение 1-летнего срока с даты въезда",
+          "Must document persecution on a protected ground and comply with the 1-year filing deadline"
+        )
+      );
+      break;
+    }
+
+    case "change": {
+      if (a.residence === "usexpired" || a.status === "expired") {
+        blockers.push(
+          text(
+            "При истёкшем или нарушенном статусе смена/продление внутри США почти всегда блокируется — нужна срочная консультация юриста",
+            "Expired or violated status usually bars in-country change/extension — urgent legal counsel needed"
+          )
+        );
+      } else {
+        met.push(
+          text(
+            "Наличие действующего статуса внутри США позволяет рассматривать смену или продление",
+            "Valid current U.S. status supports considering change or extension"
+          )
+        );
+      }
+      missing.push(
+        text(
+          "Заявление (I-539/I-129) должно поступить в USCIS до окончания срока I-94 без нелегальной работы",
+          "Petition (I-539/I-129) must be filed before I-94 expiration with clean status maintenance"
+        )
+      );
+      break;
     }
   }
 

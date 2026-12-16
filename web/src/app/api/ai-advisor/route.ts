@@ -10,6 +10,9 @@ type PreferredModel = "gemini-4-hydrogen" | "gemini-3.1-flash-lite";
 type RouteSummaryInput = {
   name: string;
   score: number;
+  status?: string;
+  missing?: string[];
+  blockers?: string[];
 };
 
 type FollowUpInput = {
@@ -68,6 +71,14 @@ function sanitizeAnswers(raw: unknown): Record<string, string> {
   return result;
 }
 
+function sanitizeStringList(raw: unknown, maxItems = 3): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, maxItems)
+    .map((item) => String(item ?? "").trim().slice(0, 120))
+    .filter(Boolean);
+}
+
 function sanitizeRoutes(raw: unknown): RouteSummaryInput[] {
   if (!Array.isArray(raw)) return [];
   return raw.slice(0, 6).map((item) => {
@@ -75,6 +86,9 @@ function sanitizeRoutes(raw: unknown): RouteSummaryInput[] {
     return {
       name: String(obj.name ?? "Route").slice(0, 60),
       score: Number.isFinite(Number(obj.score)) ? Number(obj.score) : 0,
+      status: obj.status ? String(obj.status).slice(0, 20) : undefined,
+      missing: sanitizeStringList(obj.missing, 3),
+      blockers: sanitizeStringList(obj.blockers, 3),
     };
   });
 }
@@ -118,7 +132,18 @@ const RESPONSE_SCHEMA = {
           matchPercent: { type: Type.INTEGER },
           why: {
             type: Type.STRING,
-            description: "1 short sentence (max 14 words).",
+            description: "1 short sentence explaining overall fit (max 14 words).",
+          },
+          matchedFactors: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description: "1-2 ultra-short points already satisfied (max 9 words each).",
+          },
+          missingFactors: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+            description:
+              "1-2 ultra-short points of what is missing or blocks approval (max 10 words each).",
           },
         },
         required: [
@@ -127,6 +152,8 @@ const RESPONSE_SCHEMA = {
           "alternativeVisas",
           "matchPercent",
           "why",
+          "matchedFactors",
+          "missingFactors",
         ],
       },
     },
@@ -341,18 +368,18 @@ export async function POST(request: NextRequest) {
       ? "Round >= 3: return EMPTY clarifyingQuestions array []."
       : round === 2
       ? "Round 2 of 2: return EXACTLY 2 short clarifyingQuestions (do not repeat topics from userFollowUpAnswers; if talent/major project is present, check USCIS O-1A/EB-1A evidence like user metrics/press/awards/judging or US petitioner/agent readiness; otherwise check study/F-1/Ausbildung openness, timeline, or sponsors)."
-      : "Round 1 of 2: return EXACTLY 3 short clarifyingQuestions (2-4 short quickOptions each). If user mentions a major project/startup/achievements, ask about project traction/users, press/awards/open-source recognition, and degree/funding/petitioner status; otherwise cover education, language, and work/study status.";
+      : "Round 1 of 2: return EXACTLY 3 short clarifyingQuestions (2-4 short quickOptions each). If user mentions a major project/startup/achievements, ask about project traction/users, press/awards/open-source recognition, and petitioner/evidence readiness; otherwise cover education, language, and work/study status.";
 
   const usRules =
-    "US IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major project with real users, startup traction, open-source impact, awards, media press, patents, or asks about O-1/EB-1, rank O-1A (#1) and EB-1A (#2 — self-petition green card, NO job offer and NO degree required!) AT THE TOP ahead of F-1/ESL/J-1, plus EB-2 NIW if eligible. Note clearly that O-1A/EB-1A do NOT require a degree or $20k+ tuition proof-of-funds (unlike F-1 which DOES require liquid I-20 bank funds), while O-1A needs a US petitioner/agent (or founder-owned US company) and both require 3+ USCIS criteria. (2) E-2 TREATY: Citizens of Russia, Belarus, Uzbekistan, India, China, Brazil do NOT have an E-2 treaty with the US unless they hold a second treaty citizenship (e.g. Ukraine, Kazakhstan, Armenia, Georgia, EU, UK, Turkey, Grenada). (3) H-1B: Generally requires a bachelor's+ degree (or ~12 yrs progressive experience equivalent) plus an employer sponsor and lottery. (4) F-1/J-1: Do NOT recommend F-1 as #1 if user has low money unless noting I-20 bank/sponsor funding is mandatory.";
+    "US IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major project with real users, startup traction, open-source impact, awards, press, patents, or asks about O-1/EB-1, rank O-1A (#1) and EB-1A (#2 — self-petition green card, NO job offer and NO degree required) AT THE TOP ahead of F-1/ESL/J-1, plus EB-2 NIW if eligible. Explicitly state in missingFactors that O-1A needs a US petitioner/agent + 3 of 8 USCIS criteria, while EB-1A allows full self-petition but requires 3 of 10 high-bar USCIS criteria. (2) E-2 TREATY: Citizens of Russia, Belarus, Uzbekistan, India, China, Brazil lack an E-2 treaty without a qualifying second treaty passport (Ukraine, Kazakhstan, Armenia, Georgia, Philippines, EU, UK, Canada, etc.). (3) H-1B: Requires Bachelor's+ (or ~12 yrs equivalent experience), US sponsor offer, and annual cap lottery. (4) L-1: Requires 1+ continuous year working abroad for a qualifying corporate group within past 3 years. (5) F-1/J-1: F-1 strictly requires Form I-20 and liquid year-1 funding/sponsor; J-1 requires approved sponsor and may trigger 212(e) 2-year home residency rule. (6) Always populate matchedFactors (what already fits) and missingFactors (exact missing documents, blockers, or refusal reasons) for every route.";
 
   const profileNuanceRule =
-    "If user is young (18-24), studying, or has no bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL language school + OPT, J-1 Intern/Trainee in US; Ausbildung / Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study). Do NOT artificially push USA down to 20-30% below UK or Australia.";
+    "If user is young (18-24), studying, or lacks a bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL + OPT, J-1 in US; Ausbildung/Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study), always citing I-20 proof-of-funds in missingFactors when funds are low.";
 
   const systemInstruction = [
     "You are a fast, concise, legally accurate visa assistant inside Esurpys.",
     `Respond strictly in ${lang === "ru" ? "Russian" : "English"}.`,
-    "Keep every field crisp so JSON returns quickly.",
+    "Keep every field crisp so JSON returns within timeout.",
     coverageRule,
     questionCountRule,
     usRules,
