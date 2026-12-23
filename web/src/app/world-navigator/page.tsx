@@ -50,6 +50,8 @@ type Assessment = {
   concerns: string[];
   missing: string[];
   citizenshipNote?: string;
+  highlights: string[];
+  warnings: string[];
 };
 
 const EU_EEA_CITIZENSHIPS = new Set([
@@ -246,6 +248,41 @@ const QUESTIONS: Question[] = [
       { value: "years", label: "Several years", labelRu: "На несколько лет" },
       { value: "permanent", label: "Permanently", labelRu: "На постоянное проживание" },
       { value: "unsure", label: "Not sure yet", labelRu: "Пока не решил(а)" },
+    ],
+  },
+  {
+    id: "talent",
+    label: "Do you have major projects, startup traction, awards, or research?",
+    labelRu: "Есть ли у вас крупный проект, стартап, награды или научные достижения?",
+    options: [
+      { value: "international", label: "International recognition, major awards, or press", labelRu: "Международное признание, крупные награды или СМИ" },
+      { value: "strong", label: "Strong project / startup / active users / open-source", labelRu: "Крупный свой проект, стартап, пользователи или open-source" },
+      { value: "research", label: "Scientific research, publications, or PhD", labelRu: "Научные публикации, исследования или PhD" },
+      { value: "no", label: "No extraordinary achievements yet", labelRu: "Пока нет" },
+    ],
+  },
+  {
+    id: "french",
+    label: "What is your French level? (important for Canada / Quebec)",
+    labelRu: "Какой у вас уровень французского? (важно для Канады / Квебека)",
+    options: [
+      { value: "none", label: "None", labelRu: "Нет" },
+      { value: "basic", label: "Basic (A1–A2)", labelRu: "Базовый (A1–A2)" },
+      { value: "intermediate", label: "Intermediate (B1)", labelRu: "Средний (B1)" },
+      { value: "fluent", label: "Upper-intermediate / Fluent (B2–C2)", labelRu: "Уверенный / свободный (B2–C2)" },
+    ],
+  },
+  {
+    id: "german",
+    label: "What is your German level? (important for Germany)",
+    labelRu: "Какой у вас уровень немецкого? (важно для Германии)",
+    options: [
+      { value: "none", label: "None", labelRu: "Нет" },
+      { value: "a1", label: "A1", labelRu: "A1" },
+      { value: "a2", label: "A2", labelRu: "A2" },
+      { value: "b1", label: "B1", labelRu: "B1" },
+      { value: "b2", label: "B2", labelRu: "B2" },
+      { value: "c1", label: "C1+", labelRu: "C1+" },
     ],
   },
 ];
@@ -660,41 +697,84 @@ function getOptionLabel(questionId: string, value: string, lang: "en" | "ru") {
   return lang === "ru" ? option.labelRu : option.label;
 }
 
+const US_E2_TREATY_WORLD = new Set([
+  "ukraine",
+  "kazakhstan",
+  "armenia",
+  "georgia",
+  "azerbaijan",
+  "moldova",
+  "latvia",
+  "lithuania",
+  "estonia",
+  "poland",
+  "netherlands",
+  "germany",
+  "france",
+  "eu",
+  "uk",
+  "canada",
+  "australia",
+  "new-zealand",
+]);
+
+const CA_IEC_WORLD = new Set([
+  "australia",
+  "new-zealand",
+  "uk",
+  "germany",
+  "france",
+]);
+
+const UK_YMS_WORLD = new Set(["australia", "new-zealand", "canada"]);
+const AU_417_WORLD = new Set(["uk", "canada", "germany", "france"]);
+
 function calculateScore(
   country: Country,
   answers: Record<string, Answer>,
   lang: "en" | "ru"
 ): Assessment {
+  const txt = (ru: string, en: string) => (lang === "ru" ? ru : en);
   let earned = 0;
   let possible = 0;
   const matched: string[] = [];
   const concerns: string[] = [];
   const missing: string[] = [];
+  const highlights: string[] = [];
+  const warnings: string[] = [];
   const weights = getGoalWeights(answers.goal);
-
   const citizenship = answers.citizenship;
   const isEuCitizen = Boolean(citizenship && EU_EEA_CITIZENSHIPS.has(citizenship));
+  const hasTalent = ["international", "strong", "research"].includes(
+    answers.talent ?? ""
+  );
+  const strongFrench = answers.french === "fluent";
+  const midFrench = answers.french === "intermediate";
+  const goodGerman = ["b1", "b2", "c1"].includes(answers.german ?? "");
+  const anyGerman = ["a1", "a2", "b1", "b2", "c1"].includes(answers.german ?? "");
+  const young = answers.age === "18-29";
   let citizenshipNote: string | undefined;
 
   if (isEuCitizen && EU_DESTINATIONS.has(country.id)) {
-    citizenshipNote =
-      lang === "ru"
-        ? "Граждане ЕС/ЕЭЗ пользуются правом свободного передвижения и работы без рабочей визы."
-        : "EU/EEA citizens benefit from free movement and work rights without a visa.";
+    citizenshipNote = txt(
+      "Граждане ЕС/ЕЭЗ пользуются правом свободного передвижения и работы без рабочей визы.",
+      "EU/EEA citizens benefit from free movement and work rights without a visa."
+    );
   } else if (citizenship === "new-zealand" && country.id === "australia") {
-    citizenshipNote =
-      lang === "ru"
-        ? "Граждане Новой Зеландии обычно въезжают и работают в Австралии по Special Category Visa (subclass 444)."
-        : "New Zealand citizens typically live and work in Australia under the Special Category Visa (subclass 444).";
+    citizenshipNote = txt(
+      "Граждане Новой Зеландии обычно живут и работают в Австралии по Special Category Visa (subclass 444).",
+      "New Zealand citizens typically live and work in Australia under the Special Category Visa (subclass 444)."
+    );
   } else if (citizenship === "uk" && country.id === "ireland") {
-    citizenshipNote =
-      lang === "ru"
-        ? "Граждане Великобритании имеют право жить и работать в Ирландии по Common Travel Area."
-        : "UK citizens have residence and work rights in Ireland under the Common Travel Area.";
+    citizenshipNote = txt(
+      "Граждане Великобритании имеют право жить и работать в Ирландии по Common Travel Area.",
+      "UK citizens have residence and work rights in Ireland under the Common Travel Area."
+    );
   }
 
   for (const question of QUESTIONS) {
     const { id } = question;
+    if (["talent", "french", "german"].includes(id)) continue;
     const answer = answers[id];
     const weight = weights[id] ?? 0;
 
@@ -705,20 +785,16 @@ function calculateScore(
     }
 
     if (weight <= 0) continue;
-
     if (!answer) {
       missing.push(id);
       continue;
     }
-
     const eligibleValues = country.requirements[id];
     if (!eligibleValues) continue;
-
     const studyEducationOk =
       id === "education" &&
       answer === "school" &&
       (answers.goal === "study" || answers.study === "yes");
-
     possible += weight;
     if (eligibleValues.includes(answer) || studyEducationOk) {
       earned += weight;
@@ -731,37 +807,276 @@ function calculateScore(
   let score = possible > 0 ? Math.round((earned / possible) * 100) : 0;
 
   if (citizenshipNote) {
-    score = Math.min(98, Math.max(score, 85));
+    score = Math.min(98, Math.max(score, 88));
+  }
+
+  if (country.id === "usa") {
+    if (hasTalent && answers.goal !== "temporary") {
+      score += answers.talent === "international" ? 26 : 18;
+      highlights.push(
+        txt(
+          "O-1A и EB-1A в приоритете (EB-1A — грин-карта без оффера и без обязательного диплома).",
+          "O-1A & EB-1A prioritized (EB-1A allows self-petition without a job offer or degree)."
+        )
+      );
+    }
+    if (answers.goal === "business" && citizenship) {
+      if (US_E2_TREATY_WORLD.has(citizenship)) {
+        score += 12;
+        highlights.push(
+          txt(
+            "Ваше гражданство может подходить под инвесторскую визу E-2 (treaty country).",
+            "Your citizenship may qualify for an E-2 treaty investor visa."
+          )
+        );
+      } else {
+        warnings.push(
+          txt(
+            "Для вашего гражданства нет договора E-2 без второго подходящего паспорта.",
+            "No direct E-2 treaty for your citizenship without a qualifying second passport."
+          )
+        );
+      }
+    }
+    if (answers.goal === "work" && answers.job === "remote") {
+      score = Math.max(10, score - 15);
+      warnings.push(
+        txt(
+          "В США нет визы цифрового кочевника — удалённая работа по B1/B2/ESTA запрещена.",
+          "The US has no digital nomad visa — remote work on B1/B2/ESTA is prohibited."
+        )
+      );
+    }
+    if (answers.goal === "work" && !hasTalent && answers.education === "school") {
+      warnings.push(
+        txt(
+          "Для H-1B нужен диплом бакалавра (или ~12 лет опыта); альтернатива — F-1 / J-1.",
+          "H-1B requires a Bachelor's degree (or ~12 yrs experience); consider F-1 / J-1."
+        )
+      );
+    }
+  }
+
+  if (country.id === "uk") {
+    if (hasTalent && answers.goal !== "temporary") {
+      score += answers.talent === "international" ? 26 : 18;
+      highlights.push(
+        txt(
+          "Global Talent в приоритете — без оффера, без спонсора, без диплома и без теста языка для самой визы.",
+          "Global Talent prioritized — no job offer, sponsor, degree, or visa English test required."
+        )
+      );
+    }
+    if (young && citizenship && UK_YMS_WORLD.has(citizenship)) {
+      score += 10;
+      highlights.push(
+        txt(
+          "Доступна виза Youth Mobility Scheme (YMS).",
+          "Eligible to check the Youth Mobility Scheme (YMS)."
+        )
+      );
+    }
+    if (answers.goal === "work" && !hasTalent && answers.job !== "offer") {
+      warnings.push(
+        txt(
+          "Skilled Worker требует лицензированного спонсора, CoS и зарплату обычно от £41 700 (если нет скидки).",
+          "Skilled Worker requires a licensed sponsor, CoS, and ~£41,700 salary (unless discounted)."
+        )
+      );
+    }
+  }
+
+  if (country.id === "germany" && !isEuCitizen) {
+    if (goodGerman) {
+      score += 14;
+      highlights.push(
+        txt(
+          "Немецкий B1+ открывает Ausbildung (без диплома вуза) и добавляет баллы в Chancenkarte.",
+          "German B1+ unlocks Ausbildung (no uni degree needed) and boosts Chancenkarte points."
+        )
+      );
+    } else if (anyGerman) {
+      score += 6;
+      highlights.push(
+        txt(
+          "Немецкий A1/A2 помогает пройти базовый порог Chancenkarte.",
+          "German A1/A2 helps meet the Chancenkarte minimum gate."
+        )
+      );
+    }
+    if (answers.goal === "work" && answers.education === "school" && !goodGerman) {
+      warnings.push(
+        txt(
+          "Для Ausbildung обычно нужен немецкий B1; для Blue Card — диплом вуза или 3+ года IT-опыта.",
+          "Ausbildung typically needs German B1; Blue Card needs a degree or 3+ yrs IT experience."
+        )
+      );
+    }
+  }
+
+  if (country.id === "canada") {
+    if (strongFrench && answers.goal !== "temporary") {
+      score += 20;
+      highlights.push(
+        txt(
+          "Сильный французский даёт крупный бонус в Express Entry (франкоязычные отборы) и Квебеке!",
+          "Strong French unlocks major Express Entry French-category draws and Quebec routes!"
+        )
+      );
+    } else if (midFrench && answers.goal !== "temporary") {
+      score += 8;
+      highlights.push(
+        txt(
+          "Средний французский — сильный резерв для Express Entry.",
+          "Intermediate French is a strong lever for Express Entry."
+        )
+      );
+    }
+    if (answers.age === "18-29" && citizenship && CA_IEC_WORLD.has(citizenship)) {
+      score += 10;
+      highlights.push(
+        txt(
+          "Гражданство и возраст подходят для IEC (Working Holiday).",
+          "Citizenship and age may fit IEC (Working Holiday)."
+        )
+      );
+    }
+    if (answers.job === "offer" && ["work", "permanent"].includes(answers.goal ?? "")) {
+      warnings.push(
+        txt(
+          "С марта 2025 IRCC убрал баллы CRS за job offer (оффер помогает для work permit, но не для CRS).",
+          "IRCC removed CRS job-offer points in March 2025 (helps work permits, not CRS)."
+        )
+      );
+    }
+  }
+
+  if (country.id === "australia" && citizenship !== "new-zealand") {
+    if (hasTalent && answers.goal !== "temporary") {
+      score += answers.talent === "international" ? 26 : 16;
+      highlights.push(
+        txt(
+          "National Innovation visa (858) заменила Global Talent — без баллов и оффера (подходит и после 45).",
+          "National Innovation visa (858) replaced Global Talent — no points test or job offer (even 45+)."
+        )
+      );
+    }
+    if (
+      answers.age === "45plus" &&
+      !hasTalent &&
+      ["work", "permanent"].includes(answers.goal ?? "") &&
+      answers.job !== "offer"
+    ) {
+      score = Math.max(8, score - 28);
+      warnings.push(
+        txt(
+          "Жёсткий возрастной лимит: балльные визы 189/190/491 закрыты с 45 лет.",
+          "Hard age cutoff: skilled visas 189/190/491 are closed at age 45+."
+        )
+      );
+    }
+    if (answers.goal === "business") {
+      score = Math.max(10, score - 12);
+      warnings.push(
+        txt(
+          "Бизнес-виза BIIP (188) закрыта для новых заявок с июля 2024 — альтернатива National Innovation (858).",
+          "Business visa BIIP (188) closed to new applicants in July 2024 — check National Innovation (858)."
+        )
+      );
+    }
+    if (young && citizenship && AU_417_WORLD.has(citizenship)) {
+      score += 10;
+      highlights.push(
+        txt(
+          "Доступна Working Holiday visa (subclass 417).",
+          "Eligible for Working Holiday visa (subclass 417)."
+        )
+      );
+    }
+  }
+
+  if (country.id === "netherlands" && !isEuCitizen) {
+    if (citizenship === "us" && answers.goal === "business") {
+      score += 24;
+      highlights.push(
+        txt(
+          "Гражданам США доступен договор DAFT — без балльной системы и фасилитатора (от €4 500 капитала)!",
+          "US citizens qualify for DAFT — no points test or facilitator (€4,500 capital)!"
+        )
+      );
+    }
+    if (answers.goal === "work" && answers.job === "offer") {
+      highlights.push(
+        txt(
+          "HSM требует признанного спонсора IND; если его нет — проверьте EU Blue Card.",
+          "HSM requires an IND-recognised sponsor; without one, check EU Blue Card."
+        )
+      );
+    }
   }
 
   if (
-    (country.id === "australia" || country.id === "new-zealand") &&
+    country.id === "new-zealand" &&
     answers.age === "45plus" &&
     answers.goal === "work" &&
     answers.job !== "offer"
   ) {
     score = Math.max(10, score - 18);
+    warnings.push(
+      txt(
+        "Для Skilled Migrant (SMC) действует возрастной предел до 55 лет.",
+        "Skilled Migrant Category (SMC) has an age limit of 55."
+      )
+    );
   }
 
-  if (answers.goal === "work" && answers.job === "remote" && country.id === "usa") {
-    score = Math.max(10, score - 15);
+  if (
+    answers.funds === "low" &&
+    ["study", "work", "permanent"].includes(answers.goal ?? "")
+  ) {
+    warnings.push(
+      txt(
+        "При низком бюджете критично проверить proof of funds (выписка/спонсор/стипендия).",
+        "With limited budget, verify mandatory proof-of-funds or scholarship options."
+      )
+    );
   }
 
   if (answers.immigrationHistory === "overstay") {
     score = Math.max(5, score - 15);
+    warnings.push(
+      txt(
+        "Оверстей существенно снижает шансы — проверьте индивидуально.",
+        "Prior overstay materially impacts eligibility."
+      )
+    );
   } else if (answers.immigrationHistory === "criminal") {
     score = Math.max(5, score - 22);
+    warnings.push(
+      txt(
+        "Судимость требует индивидуальной оценки допустимости (character/admissibility).",
+        "Criminal history requires individual admissibility review."
+      )
+    );
   } else if (answers.immigrationHistory === "refusal") {
     score = Math.max(10, score - 6);
+    warnings.push(
+      txt(
+        "Предыдущий отказ в визе важно раскрывать и объяснять в новой подаче.",
+        "Prior visa refusal must be disclosed and addressed."
+      )
+    );
   }
 
   return {
     country,
-    score: Math.max(0, Math.min(100, score)),
+    score: Math.max(0, Math.min(100, Math.round(score))),
     matched,
     concerns,
     missing,
     citizenshipNote,
+    highlights,
+    warnings,
   };
 }
 
@@ -793,8 +1108,12 @@ export default function WorldNavigatorPage() {
     return QUESTIONS.filter((q) => {
       if (q.id === "study" && answers.goal === "study") return false;
       if (q.id === "duration" && answers.goal === "permanent") return false;
-      if (q.id === "job" && answers.goal === "temporary") return false;
-      if (q.id === "experience" && answers.goal === "temporary") return false;
+      if (
+        ["job", "experience", "talent", "french", "german"].includes(q.id) &&
+        answers.goal === "temporary"
+      ) {
+        return false;
+      }
       return true;
     });
   }, [answers.goal]);
@@ -870,10 +1189,11 @@ export default function WorldNavigatorPage() {
         countryCode="GLOBAL"
         countryName="World Comparison"
         answers={answers}
-        routesSummary={assessments.slice(0, 5).map((item) => ({
+        routesSummary={assessments.slice(0, 6).map((item) => ({
           name: item.country.name,
           score: item.score,
           warning: item.citizenshipNote,
+          missing: item.warnings.slice(0, 3),
         }))}
         onQuickCalculate={applyNoteToWorld}
       />
@@ -1066,6 +1386,8 @@ export default function WorldNavigatorPage() {
                   concerns,
                   missing,
                   citizenshipNote,
+                  highlights,
+                  warnings,
                 } = assessment;
                 return (
                   <article
@@ -1100,6 +1422,20 @@ export default function WorldNavigatorPage() {
                       {citizenshipNote && (
                         <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs leading-5 text-emerald-200">
                           {citizenshipNote}
+                        </div>
+                      )}
+                      {highlights.length > 0 && (
+                        <div className="mt-3 space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5 text-xs leading-5 text-emerald-200">
+                          {highlights.map((item) => (
+                            <p key={item}>✓ {item}</p>
+                          ))}
+                        </div>
+                      )}
+                      {warnings.length > 0 && (
+                        <div className="mt-3 space-y-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-5 text-amber-200">
+                          {warnings.map((item) => (
+                            <p key={item}>! {item}</p>
+                          ))}
                         </div>
                       )}
 
