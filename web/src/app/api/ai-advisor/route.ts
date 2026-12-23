@@ -36,6 +36,7 @@ type AdvisorRequestBody = {
 const RATE_WINDOW_MS = 60_000;
 const MAX_REQUESTS_PER_WINDOW = 60;
 const SINGLE_CALL_TIMEOUT_MS = 8_000;
+
 const ipHits = new Map<string, number[]>();
 
 function isRateLimited(ip: string): boolean {
@@ -206,7 +207,6 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
       reject(new Error("504 Request timeout waiting for Gemini API"));
     }, ms);
   });
-
   try {
     return await Promise.race([promise, timeoutPromise]);
   } finally {
@@ -221,7 +221,6 @@ function parseAiJson(rawText: string): unknown {
     .replace(/^```\s*/i, "")
     .replace(/\s*```$/i, "")
     .trim();
-
   try {
     return JSON.parse(cleaned);
   } catch {
@@ -253,7 +252,6 @@ function formatFriendlyError(
           : "Request rejected due to local IP region.",
     };
   }
-
   if (
     status === 503 ||
     rawMessage.includes("UNAVAILABLE") ||
@@ -268,7 +266,6 @@ function formatFriendlyError(
           : "Google AI free-tier servers are currently overloaded (503). Please retry or use instant rule-based calculation below.",
     };
   }
-
   if (status === 504 || status === 502 || status === 500) {
     return {
       status,
@@ -279,7 +276,6 @@ function formatFriendlyError(
           : "The AI model timed out. Please retry or use instant rule-based calculation.",
     };
   }
-
   if (status === 429) {
     return {
       status: 429,
@@ -290,7 +286,6 @@ function formatFriendlyError(
           : "Free-tier rate limit reached (429). Wait 15-30 seconds or use rule-based calculation.",
     };
   }
-
   return { status, retryable: false, message: rawMessage };
 }
 
@@ -341,7 +336,6 @@ export async function POST(request: NextRequest) {
     body.preferredModel === "gemini-3.1-flash-lite"
       ? "gemini-3.1-flash-lite"
       : "gemini-4-hydrogen";
-
   const answers = sanitizeAnswers(body.answers);
   const userNote = String(body.userNote ?? "").trim().slice(0, 500);
   const routesSummary = sanitizeRoutes(body.routesSummary);
@@ -376,8 +370,11 @@ export async function POST(request: NextRequest) {
   const ukRules =
     "UK IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major tech/creative/research project with real users, startup traction, open-source impact, awards, press, or asks about Global Talent, rank Global Talent #1 (no job offer, no sponsor, no degree, no English test required for the visa itself — needs endorsement from Tech Nation/Arts Council/Royal Society/UKRI or eligible prize; 3-5 yrs to ILR). (2) SKILLED WORKER: Requires licensed UK sponsor, Certificate of Sponsorship (CoS), eligible SOC role, English, and meeting the general salary threshold (~£41,700 unless discounted e.g. New Entrant/PhD/health going rate). (3) HEALTH & CARE: Exempt from IHS; note strict overseas care-worker and dependant rules. (4) INNOVATOR FOUNDER: Needs approved endorsing body (innovative/viable/scalable); Tier 1 Investor is CLOSED. (5) HPI: Only top-ranked GOV.UK universities graduated within last 5 years. (6) YMS: Only eligible treaty nationalities (e.g. AU/NZ/CA/KR up to 35, JP up to 30 — NOT Russia/CIS). (7) VISITOR/ETA: US/CA/AU/NZ/JP/KR/EU typically use UK ETA; RU/UA/BY/KZ/etc. require Standard Visitor visa (no work). (8) ILR/SETTLEMENT: Cannot apply directly from abroad without completing a qualifying residence route (3-5 yrs) + Life in the UK test. Always cite exact missing items in missingFactors.";
 
+  const deRules =
+    "GERMANY IMMIGRATION ACCURACY RULES: (1) EU/EEA/SWISS: Freedom of movement — no visa/work permit needed (do not recommend Blue Card or Opportunity Card). (2) EU BLUE CARD (§18g): Concrete job offer (6+ mo) matching qualification + current annual salary threshold (~€48,300+ general or ~€43,760+ shortage/IT/recent grad; verify current year). IT specialists WITHOUT a university degree can still qualify with 3+ yrs comparable IT experience in last 7 yrs. Fast PR: 21 mo (B1 German) or 27 mo (A1). (3) CHANCENKARTE / OPPORTUNITY CARD (§20a): Job search WITHOUT a job offer (up to 1 yr, 20h/wk part-time allowed). Either full qualification recognition OR 6+ points (minimum gate: 2-yr vocational/uni degree + German A1 or English B2) + proof of funds (~€1,091/mo blocked account or Verpflichtungserklärung). (4) SKILLED WORKER (§18a/§18b): Recognized vocational/uni degree + job offer (also §19c(2) 2-yr practical experience route for non-regulated jobs). (5) AUSBILDUNG (§16a): Paid vocational training — NO university degree needed (school certificate usually enough), typically requires German B1 (sometimes A2). (6) STUDENT (§16b): Admission/Studienkolleg + blocked account (~€11,904/yr) or sponsor; 18-mo post-study job-seeker permit. (7) RECOGNITION (§16d): Partial recognition/regulated professions or Recognition Partnership with employer. (8) BUSINESS/FREELANCE (§21): Business plan & regional need (age 45+ needs pension proof) or Freiberufler client letters. (9) FAMILY: Spouse typically needs A1 German (exemptions for Blue Card/EU/US/CA/AU/NZ/JP/KR/UK). (10) VISITOR: US/CA/GB/AU/NZ/JP/KR/BR/MX/UA/GE have 90/180 visa-free entry (§41 AufenthV lets US/CA/GB/AU/NZ/JP/KR apply from inside DE); RU/BY/KZ/UZ/AM/IN/CN/PH need Schengen C visa (no work). (11) PR & CITIZENSHIP: Cannot apply from abroad without qualifying residence in DE (typically 5 yrs; PR faster for Blue Card 21-27 mo / skilled 3 yrs). (12) ASYLUM/§24: Asylum requires physical presence in DE; Ukrainians may check §24 Temporary Protection. Always cite exact missing items in missingFactors.";
+
   const profileNuanceRule =
-    "If user is young (18-24), studying, or lacks a bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL + OPT, J-1 in US; Ausbildung/Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study), always citing mandatory proof-of-funds (I-20 / CAS 28-day funds) in missingFactors when funds are low.";
+    "If user is young (18-24), studying, or lacks a bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL + OPT, J-1 in US; Ausbildung/Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study), always citing mandatory proof-of-funds (I-20 / CAS 28-day funds / Sperrkonto blocked account) in missingFactors when funds are low.";
 
   const systemInstruction = [
     "You are a fast, concise, legally accurate visa assistant inside Esurpys.",
@@ -387,6 +384,7 @@ export async function POST(request: NextRequest) {
     questionCountRule,
     usRules,
     ukRules,
+    deRules,
     profileNuanceRule,
     "Never guarantee approval. Keep financialOverview to 1 brief sentence on proof-of-funds/fees.",
   ].join(" ");

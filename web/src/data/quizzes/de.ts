@@ -4,6 +4,8 @@ import type {
   QuizOption,
   QuizQuestion,
   QuizRoute,
+  RouteEvaluation,
+  RouteStatus,
 } from "@/lib/country-quiz-types";
 
 const opt = (value: string, label: string, en: string): QuizOption => ({
@@ -31,7 +33,7 @@ const citizenshipOptions: QuizOption[] = [
   opt("kr", "Южная Корея", "South Korea"),
   opt("ca", "Канада", "Canada"),
   opt("us", "США", "United States"),
-  opt("gb", "Великобритания", "United Kingdom"),
+  opt("eu", "Другая страна ЕС/ЕЭЗ или Швейцария", "Another EU/EEA country or Switzerland"),
   opt("de", "Германия", "Germany"),
   opt("fr", "Франция", "France"),
   opt("other", "Другое гражданство", "Other citizenship"),

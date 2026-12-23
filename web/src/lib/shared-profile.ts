@@ -72,12 +72,7 @@ export function mapWorldToCountryAnswers(
   const mapped: Record<string, string> = {};
 
   if (world.citizenship && CITIZENSHIP_WORLD_TO_COUNTRY[world.citizenship]) {
-    const code = CITIZENSHIP_WORLD_TO_COUNTRY[world.citizenship];
-    if (countryId !== "de" || code !== "eu") {
-      mapped.citizenship = code;
-    } else {
-      mapped.citizenship = "de";
-    }
+    mapped.citizenship = CITIZENSHIP_WORLD_TO_COUNTRY[world.citizenship];
   }
 
   if (world.age) {
@@ -93,24 +88,40 @@ export function mapWorldToCountryAnswers(
       else if (world.age === "36-44") mapped.age = "36-49";
       else if (world.age === "45plus") mapped.age = "50plus";
       else mapped.age = world.age;
+    } else if (countryId === "de") {
+      if (world.age === "30-35") mapped.age = "30-34";
+      else if (world.age === "36-44") mapped.age = "35-44";
+      else mapped.age = world.age;
     } else {
       mapped.age = world.age;
     }
   }
 
   if (world.goal) {
-    if (world.goal === "permanent") mapped.goal = "settle";
-    else if (world.goal === "temporary") mapped.goal = "visit";
-    else mapped.goal = world.goal;
+    if (world.goal === "permanent") {
+      mapped.goal = countryId === "de" ? "permanent" : "settle";
+    } else if (world.goal === "temporary") {
+      mapped.goal = "visit";
+    } else {
+      mapped.goal = world.goal;
+    }
   }
 
   if (world.language) {
     if (countryId === "uk") {
       if (world.language === "advanced") mapped.english = "good";
       else mapped.english = world.language;
+    } else if (countryId === "de") {
+      if (world.language === "advanced") mapped.english = "c1";
+      else if (world.language === "intermediate") mapped.english = "b1";
+      else mapped.english = world.language;
     } else {
       mapped.english = world.language;
     }
+  }
+
+  if (countryId === "de" && world.german) {
+    mapped.german = world.german;
   }
 
   if (world.education) {
@@ -128,6 +139,9 @@ export function mapWorldToCountryAnswers(
       else if (world.occupation === "business") mapped.occupation = "finance";
       else if (world.occupation === "engineering") mapped.occupation = "it";
       else mapped.occupation = world.occupation;
+    } else if (countryId === "de") {
+      mapped.profession =
+        world.occupation === "arts" ? "other" : world.occupation;
     } else {
       mapped.occupation = world.occupation;
     }
@@ -158,7 +172,7 @@ export function mapWorldToCountryAnswers(
   if (world.experience === "none" || world.experience === "under2") {
     mapped.workExperience =
       world.experience === "none"
-        ? countryId === "uk"
+        ? countryId === "uk" || countryId === "de"
           ? "none"
           : "0"
         : "under2";
@@ -172,7 +186,9 @@ export function mapWorldToCountryAnswers(
 
   if (world.immigrationHistory) {
     if (world.immigrationHistory === "criminal") {
-      mapped.immigrationHistory = "other";
+      mapped.immigrationHistory = countryId === "de" ? "violation" : "other";
+    } else if (world.immigrationHistory === "none" && countryId === "de") {
+      mapped.immigrationHistory = "no";
     } else if (world.immigrationHistory !== "prefer_not") {
       mapped.immigrationHistory = world.immigrationHistory;
     }
@@ -192,8 +208,9 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   else if (/узбекистан|uzbek/.test(text)) parsed.citizenship = "uzbekistan";
   else if (/армени|armenia/.test(text)) parsed.citizenship = "armenia";
   else if (/грузи|georgia/.test(text)) parsed.citizenship = "georgia";
-  else if (/германи|german/.test(text)) parsed.citizenship = "germany";
-  else if (/\bес\b|евросоюз|\beu\b/.test(text)) parsed.citizenship = "eu";
+  else if (/граждан\w*\s+германи|паспорт\s+германи|german\s+(?:citizen|passport)/.test(text)) {
+    parsed.citizenship = "germany";
+  } else if (/\bес\b|евросоюз|\beu\b/.test(text)) parsed.citizenship = "eu";
   else if (/\bсша\b|\busa\b|америк/.test(text)) parsed.citizenship = "us";
   else if (/канад|canada/.test(text)) parsed.citizenship = "canada";
   else if (/австрал|australia/.test(text)) parsed.citizenship = "australia";
@@ -235,7 +252,7 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   }
 
   const wantsStudy =
-    /f-?1|учусь|уч[её]б|студент|вуз|универ|магистрат|бакалавриат|ausbildung|study|student/.test(
+    /f-?1|учусь|уч[её]б|студент|вуз|универ|магистрат|бакалавриат|ausbildung|аусбильдунг|study|student/.test(
       text
     );
   if (wantsStudy) {
@@ -288,6 +305,18 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
     parsed.experience = "2-5";
   } else if (/\b1\s*(?:год|year)|менее\s*2/.test(text)) {
     parsed.experience = "under2";
+  }
+
+  const deMatch = text.match(
+    /(?:немецк\w*|deutsch|german)\s*(?:язык\w*)?\s*[-:]?\s*(c[12]|b2|b1|a2|a1|нет|none)/
+  );
+  if (deMatch) {
+    const lvl = deMatch[1];
+    if (lvl === "c1" || lvl === "c2") parsed.german = "c1";
+    else if (lvl === "нет" || lvl === "none") parsed.german = "none";
+    else parsed.german = lvl;
+  } else if (/без немецк\w*|нет немецк\w*|немецк\w*\s+нулев/.test(text)) {
+    parsed.german = "none";
   }
 
   if (/свободн|fluent|native|\bc1\b|\bc2\b/.test(text)) {
