@@ -373,8 +373,11 @@ export async function POST(request: NextRequest) {
   const usRules =
     "US IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major project with real users, startup traction, open-source impact, awards, press, patents, or asks about O-1/EB-1, rank O-1A (#1) and EB-1A (#2 — self-petition green card, NO job offer and NO degree required) AT THE TOP ahead of F-1/ESL/J-1, plus EB-2 NIW if eligible. Explicitly state in missingFactors that O-1A needs a US petitioner/agent + 3 of 8 USCIS criteria, while EB-1A allows full self-petition but requires 3 of 10 high-bar USCIS criteria. (2) E-2 TREATY: Citizens of Russia, Belarus, Uzbekistan, India, China, Brazil lack an E-2 treaty without a qualifying second treaty passport (Ukraine, Kazakhstan, Armenia, Georgia, Philippines, EU, UK, Canada, etc.). (3) H-1B: Requires Bachelor's+ (or ~12 yrs equivalent experience), US sponsor offer, and annual cap lottery. (4) L-1: Requires 1+ continuous year working abroad for a qualifying corporate group within past 3 years. (5) F-1/J-1: F-1 strictly requires Form I-20 and liquid year-1 funding/sponsor; J-1 requires approved sponsor and may trigger 212(e) 2-year home residency rule. (6) Always populate matchedFactors (what already fits) and missingFactors (exact missing documents, blockers, or refusal reasons) for every route.";
 
+  const ukRules =
+    "UK IMMIGRATION ACCURACY RULES: (1) TALENT/PROJECT PRIORITY: If user mentions a major tech/creative/research project with real users, startup traction, open-source impact, awards, press, or asks about Global Talent, rank Global Talent #1 (no job offer, no sponsor, no degree, no English test required for the visa itself — needs endorsement from Tech Nation/Arts Council/Royal Society/UKRI or eligible prize; 3-5 yrs to ILR). (2) SKILLED WORKER: Requires licensed UK sponsor, Certificate of Sponsorship (CoS), eligible SOC role, English, and meeting the general salary threshold (~£41,700 unless discounted e.g. New Entrant/PhD/health going rate). (3) HEALTH & CARE: Exempt from IHS; note strict overseas care-worker and dependant rules. (4) INNOVATOR FOUNDER: Needs approved endorsing body (innovative/viable/scalable); Tier 1 Investor is CLOSED. (5) HPI: Only top-ranked GOV.UK universities graduated within last 5 years. (6) YMS: Only eligible treaty nationalities (e.g. AU/NZ/CA/KR up to 35, JP up to 30 — NOT Russia/CIS). (7) VISITOR/ETA: US/CA/AU/NZ/JP/KR/EU typically use UK ETA; RU/UA/BY/KZ/etc. require Standard Visitor visa (no work). (8) ILR/SETTLEMENT: Cannot apply directly from abroad without completing a qualifying residence route (3-5 yrs) + Life in the UK test. Always cite exact missing items in missingFactors.";
+
   const profileNuanceRule =
-    "If user is young (18-24), studying, or lacks a bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL + OPT, J-1 in US; Ausbildung/Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study), always citing I-20 proof-of-funds in missingFactors when funds are low.";
+    "If user is young (18-24), studying, or lacks a bachelor's degree AND has NO major extraordinary project/achievements, actively include study/training visas (F-1 Community College / ESL + OPT, J-1 in US; Ausbildung/Studienvisum in Germany; Study Permit in Canada; Student 500 in Australia; UK Student/Graduate; NL Study), always citing mandatory proof-of-funds (I-20 / CAS 28-day funds) in missingFactors when funds are low.";
 
   const systemInstruction = [
     "You are a fast, concise, legally accurate visa assistant inside Esurpys.",
@@ -383,6 +386,7 @@ export async function POST(request: NextRequest) {
     coverageRule,
     questionCountRule,
     usRules,
+    ukRules,
     profileNuanceRule,
     "Never guarantee approval. Keep financialOverview to 1 brief sentence on proof-of-funds/fees.",
   ].join(" ");

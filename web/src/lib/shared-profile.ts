@@ -87,6 +87,12 @@ export function mapWorldToCountryAnswers(
       else if (world.age === "36-44") mapped.age = "35-44";
       else if (world.age === "45plus") mapped.age = "45-54";
       else mapped.age = world.age;
+    } else if (countryId === "uk") {
+      if (world.age === "18-29") mapped.age = "18-25";
+      else if (world.age === "30-35") mapped.age = "31-35";
+      else if (world.age === "36-44") mapped.age = "36-49";
+      else if (world.age === "45plus") mapped.age = "50plus";
+      else mapped.age = world.age;
     } else {
       mapped.age = world.age;
     }
@@ -99,7 +105,12 @@ export function mapWorldToCountryAnswers(
   }
 
   if (world.language) {
-    mapped.english = world.language;
+    if (countryId === "uk") {
+      if (world.language === "advanced") mapped.english = "good";
+      else mapped.english = world.language;
+    } else {
+      mapped.english = world.language;
+    }
   }
 
   if (world.education) {
@@ -112,15 +123,30 @@ export function mapWorldToCountryAnswers(
   }
 
   if (world.occupation) {
-    mapped.occupation = world.occupation;
+    if (countryId === "uk") {
+      if (world.occupation === "arts") mapped.occupation = "creative";
+      else if (world.occupation === "business") mapped.occupation = "finance";
+      else if (world.occupation === "engineering") mapped.occupation = "it";
+      else mapped.occupation = world.occupation;
+    } else {
+      mapped.occupation = world.occupation;
+    }
   }
 
   if (world.talent) {
-    mapped.talent = world.talent;
+    if (countryId === "uk") {
+      if (world.talent === "international" || world.talent === "strong") {
+        mapped.talent = "yes";
+      } else {
+        mapped.talent = world.talent;
+      }
+    } else {
+      mapped.talent = world.talent;
+    }
   }
 
   if (
-    countryId === "us" &&
+    (countryId === "us" || countryId === "uk") &&
     world.talent &&
     ["international", "strong", "research"].includes(world.talent) &&
     world.job !== "offer" &&
@@ -130,7 +156,12 @@ export function mapWorldToCountryAnswers(
   }
 
   if (world.experience === "none" || world.experience === "under2") {
-    mapped.workExperience = world.experience === "none" ? "0" : "under2";
+    mapped.workExperience =
+      world.experience === "none"
+        ? countryId === "uk"
+          ? "none"
+          : "0"
+        : "under2";
   } else if (world.experience === "2-5" || world.experience === "5plus") {
     mapped.workExperience = world.experience;
   }
@@ -188,7 +219,7 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   }
 
   if (
-    /o-?1|eb-?1|niw|международн.*наград|миллион.*пользовател|forbes|techcrunch|y combinator|международн.*признан/.test(
+    /o-?1|eb-?1|niw|global\s*talent|глобал\s*талант|международн.*наград|миллион.*пользовател|forbes|techcrunch|y combinator|международн.*признан/.test(
       text
     )
   ) {

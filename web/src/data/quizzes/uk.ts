@@ -4,6 +4,8 @@ import type {
   QuizOption,
   QuizQuestion,
   QuizRoute,
+  RouteEvaluation,
+  RouteStatus,
 } from "@/lib/country-quiz-types";
 
 const opt = (value: string, label: string, en: string): QuizOption => ({
@@ -790,221 +792,484 @@ const tEn = {
   footer: "Back to World Navigator",
 };
 
+function clampScore(score: number, max = 95) {
+  return Math.max(0, Math.min(score, max));
+}
+
+const UK_ETA_CITIZENSHIPS = new Set([
+  "us",
+  "ca",
+  "au",
+  "nz",
+  "jp",
+  "kr",
+  "de",
+  "fr",
+]);
+
+const YMS_35_CITIZENSHIPS = new Set(["au", "nz", "ca", "kr"]);
+const YMS_30_CITIZENSHIPS = new Set(["jp"]);
+
 function getRouteScore(id: string, a: Answers): number {
   const goal = a.goal;
   let score = 0;
+
   const hasJobOffer = a.jobOffer === "yes";
+  const interviewing = a.jobOffer === "interview";
   const hasSponsor = a.sponsor === "yes";
   const hasStudyOffer = a.studyOffer === "yes";
   const hasCas = a.cas === "yes";
   const hasFunds = ["yes", "sponsor"].includes(a.funds);
+  const someFunds = ["yes", "sponsor", "some"].includes(a.funds);
+  const goodEnglish = ["good", "fluent", "exempt"].includes(a.english);
+  const hasDegree = ["bachelor", "master", "phd"].includes(a.education);
+  const advancedDegree = ["master", "phd"].includes(a.education);
   const familySponsor = ["british", "settled"].includes(a.family);
   const hasPassport = a.passport === "yes";
+  const strongTalent = ["yes", "research"].includes(a.talent);
+  const seriousHistory = ["overstay", "deportation"].includes(a.immigrationHistory);
+  const statusExpired = a.status === "expired";
 
   switch (id) {
-    case "skilled": {
-      if (goal !== "work" && goal !== "settle") return 0;
-      score = 15;
-      if (hasJobOffer) score += 30;
-      if (hasSponsor) score += 25;
-      if (["it", "science", "education", "finance", "health", "trade"].includes(a.occupation)) {
-        score += 10;
+    case "globaltalent": {
+      const relevant =
+        ["talent", "work", "settle", "business"].includes(goal) ||
+        (goal === "study" && strongTalent);
+      if (!relevant) return 0;
+      if (a.talent === "no") return 0;
+
+      score = goal === "talent" ? 24 : strongTalent ? 20 : 12;
+      if (a.talent === "yes") score += 54;
+      if (a.talent === "research") score += 46;
+      if (a.talent === "potential") score += 18;
+      if (a.education === "phd") score += 6;
+      if (a.workExperience === "5plus") score += 5;
+      if (["it", "science", "creative", "education", "finance"].includes(a.occupation)) {
+        score += 6;
       }
-      if (["41700plus", "35-41700"].includes(a.salary)) score += 8;
-      if (["good", "fluent", "exempt"].includes(a.english)) score += 7;
-      if (a.workExperience === "5plus" || a.workExperience === "2-5") score += 5;
-      if (a.jobOffer === "no") score -= 15;
-      return Math.max(0, Math.min(score, 95));
+      if (hasPassport) score += 2;
+      if (statusExpired) score -= 14;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 92);
     }
+
+    case "skilled": {
+      if (goal !== "work" && goal !== "settle" && !(goal === "talent" && hasJobOffer && hasSponsor)) {
+        return 0;
+      }
+      score = 12;
+      if (hasJobOffer) score += 26;
+      else if (interviewing) score += 12;
+      else if (a.jobOffer === "searching") score += 4;
+      if (hasSponsor) score += 24;
+      if (["it", "science", "education", "finance", "health", "trade"].includes(a.occupation)) {
+        score += 8;
+      }
+      if (a.salary === "41700plus") score += 14;
+      else if (a.salary === "35-41700") score += 5;
+      else if (a.salary === "25-35") score -= 8;
+      else if (a.salary === "under25") score -= 18;
+
+      if (goodEnglish) score += 7;
+      else if (a.english === "intermediate") score += 2;
+      else if (["none", "basic"].includes(a.english)) score -= 14;
+
+      if (hasDegree) score += 6;
+      if (a.workExperience === "5plus" || a.workExperience === "2-5") score += 4;
+      if (a.jobOffer === "no" && a.sponsor !== "yes") score = Math.min(score, 22);
+      if (a.sponsor === "no") score = Math.min(score, 20);
+      if (statusExpired) score -= 15;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 95);
+    }
+
     case "health": {
       if (goal !== "work" && goal !== "settle") return 0;
       if (!["health", "care"].includes(a.occupation)) return 0;
-      score = 25;
-      if (hasJobOffer) score += 25;
-      if (hasSponsor) score += 25;
-      if (a.occupation === "health") score += 10;
-      if (["good", "fluent", "exempt"].includes(a.english)) score += 5;
-      if (a.jobOffer === "no") score -= 10;
-      return Math.max(0, Math.min(score, 95));
+      score = 20;
+      if (hasJobOffer) score += 26;
+      if (hasSponsor) score += 26;
+      if (a.occupation === "health") score += 12;
+      if (goodEnglish) score += 6;
+      else if (["none", "basic"].includes(a.english)) score -= 12;
+      if (a.jobOffer === "no") score = Math.min(score, 24);
+      if (a.sponsor === "no") score = Math.min(score, 20);
+      if (statusExpired) score -= 15;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 95);
     }
+
     case "graduate": {
       if (a.ukExperience !== "graduate") return 0;
-      score = 55;
-      if (a.status === "valid") score += 15;
-      if (a.education === "master" || a.education === "phd") score += 10;
-      if (a.status === "expired") score -= 35;
-      return Math.max(0, Math.min(score, 85));
+      score = 62;
+      if (a.status === "valid") score += 16;
+      if (advancedDegree) score += 8;
+      if (a.residence === "outside") score = Math.min(score, 22);
+      if (statusExpired) score = Math.min(score, 15);
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 88);
     }
-    case "globaltalent": {
-      if (goal !== "talent" && goal !== "work") return 0;
-      score = 20;
-      if (a.talent === "yes") score += 40;
-      if (a.talent === "research") score += 30;
-      if (a.talent === "potential") score += 10;
-      if (a.education === "phd") score += 10;
-      if (a.workExperience === "5plus") score += 10;
-      if (a.talent === "no") score -= 15;
-      return Math.max(0, Math.min(score, 90));
-    }
+
     case "hpi": {
-      if (goal !== "work" && goal !== "settle" && goal !== "study") return 0;
-      score = 10;
-      if (["bachelor", "master", "phd"].includes(a.education)) score += 20;
-      if (a.education === "master" || a.education === "phd") score += 10;
-      if (["good", "fluent", "exempt"].includes(a.english)) score += 5;
+      if (!["work", "settle", "talent"].includes(goal)) return 0;
+      if (!hasDegree) return 0;
+      score = 18;
+      if (advancedDegree) score += 14;
+      else score += 8;
+      if (goodEnglish) score += 6;
       if (hasFunds) score += 10;
-      return Math.min(score, 55);
+      else if (a.funds === "no") score -= 12;
+      if (hasPassport) score += 4;
+      if (seriousHistory) score -= 10;
+      return clampScore(score, 58);
     }
+
     case "yms": {
-      if (goal !== "work" && goal !== "visit" && goal !== "settle") return 0;
-      const eligibleCitizenships = ["au", "nz", "ca", "jp", "kr"];
-      if (!eligibleCitizenships.includes(a.citizenship)) return 0;
-      score = 35;
-      if (["18-25", "26-30"].includes(a.age)) score += 30;
-      if (a.age === "31-35") score += 15;
-      if (hasFunds) score += 10;
-      if (hasPassport) score += 10;
-      if (a.age === "under18" || a.age === "50plus") score = 0;
-      return Math.min(score, 85);
+      if (!["work", "visit", "settle"].includes(goal)) return 0;
+      const is35 = YMS_35_CITIZENSHIPS.has(a.citizenship);
+      const is30 = YMS_30_CITIZENSHIPS.has(a.citizenship);
+      if (!is35 && !is30) return 0;
+      if (["under18", "36-49", "50plus"].includes(a.age)) return 0;
+      if (is30 && a.age === "31-35") return 0;
+
+      score = 38;
+      if (["18-25", "26-30"].includes(a.age)) score += 28;
+      else if (is35 && a.age === "31-35") score += 24;
+      if (hasFunds) score += 12;
+      else if (a.funds === "no") score -= 18;
+      if (hasPassport) score += 8;
+      if (seriousHistory) score -= 15;
+      return clampScore(score, 88);
     }
+
     case "student": {
-      if (goal !== "study") return 0;
-      score = 20;
-      if (hasStudyOffer) score += 25;
-      if (hasCas) score += 25;
-      if (hasFunds) score += 15;
-      if (["good", "fluent", "exempt"].includes(a.english)) score += 5;
-      if (a.studyOffer === "no") score -= 5;
-      return Math.max(0, Math.min(score, 95));
+      const secondary =
+        goal === "work" &&
+        a.age === "18-25" &&
+        !strongTalent &&
+        a.funds !== "no";
+      if (goal !== "study" && !secondary) return 0;
+      score = goal === "study" ? 18 : 10;
+      if (hasStudyOffer) score += 24;
+      else if (a.studyOffer === "conditional") score += 14;
+      else if (a.studyOffer === "searching") score += 5;
+      if (hasCas) score += 24;
+      if (hasFunds) score += 16;
+      else if (a.funds === "some") score += 5;
+      else if (a.funds === "no") score = Math.min(score, 24);
+      if (goodEnglish) score += 6;
+      else if (a.english === "none") score -= 10;
+      if (a.passport === "no") score -= 18;
+      if (statusExpired) score -= 16;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 95);
     }
+
     case "family": {
       if (goal !== "family" && goal !== "settle") return 0;
+      if (!a.family || a.family === "none") return 0;
       score = 15;
-      if (familySponsor) score += 30;
-      if (a.family === "visa") score += 10;
-      if (a.family === "child") score += 15;
-      if (["married", "2plus"].includes(a.relationship)) score += 15;
+      if (familySponsor) score += 34;
+      else if (a.family === "child") score += 18;
+      else if (a.family === "visa") score += 16;
+      else if (a.family === "other") score = Math.min(score, 15);
+      if (["married", "2plus"].includes(a.relationship)) score += 18;
+      else if (a.relationship === "under2") score += 4;
       if (hasFunds) score += 10;
-      if (a.family === "none") score = 0;
-      return Math.min(score, 90);
+      if (goodEnglish || a.english === "intermediate") score += 5;
+      if (statusExpired) score -= 14;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 90);
     }
+
     case "innovator": {
-      if (goal !== "business" && goal !== "work") return 0;
-      score = 15;
-      if (a.business === "innovative") score += 45;
-      if (a.business === "existing") score += 15;
-      if (a.business === "invest") score += 10;
+      if (!["business", "work", "talent"].includes(goal)) return 0;
+      if (a.business === "no") return 0;
+      score = 14;
+      if (a.business === "innovative") score += 44;
+      else if (a.business === "existing") score += 18;
+      else if (a.business === "invest") score = Math.min(score, 18);
+      if (strongTalent) score += 12;
       if (hasFunds) score += 10;
-      if (["good", "fluent", "exempt"].includes(a.english)) score += 5;
-      if (a.business === "no") score = 0;
-      return Math.min(score, 85);
+      if (goodEnglish) score += 6;
+      else if (["none", "basic"].includes(a.english)) score -= 12;
+      if (statusExpired) score -= 14;
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 85);
     }
+
     case "visitor": {
       if (goal !== "visit") return 0;
-      if (a.visitDuration === "permanent") return 0;
-      score = 50;
+      if (a.visitDuration === "permanent" || a.visitDuration === "long") return 0;
+      score = UK_ETA_CITIZENSHIPS.has(a.citizenship) ? 55 : 40;
       if (hasPassport) score += 15;
-      if (hasFunds) score += 20;
-      if (a.visitDuration === "short") score += 10;
+      if (someFunds) score += 15;
+      if (a.visitDuration === "short") score += 8;
+      if (a.funds === "no") score -= 16;
       if (a.passport === "no") score -= 25;
-      return Math.max(10, Math.min(score, 90));
+      if (a.immigrationHistory === "refusal") score -= 15;
+      if (seriousHistory) score -= 25;
+      return clampScore(score, 90);
     }
+
     case "settlement": {
       if (goal !== "settle") return 0;
+      if (a.status === "euss") return 72;
       score = 10;
-      if (a.status === "valid") score += 15;
-      if (a.status === "euss") score += 45;
-      if (a.ukExperience === "1year") score += 10;
-      if (a.family === "british" || a.family === "settled") score += 15;
-      if (a.status === "expired") score -= 10;
-      return Math.max(0, Math.min(score, 75));
+      if (a.status === "valid") score += 20;
+      if (a.ukExperience === "1year") score += 12;
+      if (familySponsor) score += 14;
+      if (goodEnglish) score += 5;
+      if (a.residence === "outside" || a.status === "none") score = Math.min(score, 18);
+      if (statusExpired) score = Math.min(score, 15);
+      if (seriousHistory) score -= 12;
+      return clampScore(score, 78);
     }
+
     case "protection": {
       if (goal !== "protection" && a.protection !== "yes" && a.protection !== "unsure") return 0;
-      if (a.protection === "yes") return 75;
-      if (a.protection === "unsure" || goal === "protection") return 45;
-      return 0;
+      score = a.protection === "yes" ? 65 : 35;
+      if (a.residence === "uk" || a.status === "valid" || a.status === "expired") score += 10;
+      if (a.residence === "outside") score -= 18;
+      return clampScore(score, 75);
     }
+
     default:
       return 0;
   }
 }
 
+function evaluateUkRoute(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): RouteEvaluation {
+  const score = getRouteScore(id, a);
+  const met: string[] = [];
+  const missing: string[] = [];
+  const blockers: string[] = [];
+  const text = (ru: string, en: string) => (isEnglish ? en : ru);
+
+  if (a.passport === "yes") met.push(text("Действующий паспорт", "Valid passport"));
+  else if (a.passport === "no") blockers.push(text("Нет действующего паспорта", "No valid passport"));
+  else if (a.passport === "renew") missing.push(text("Паспорт требует продления/замены", "Passport needs renewal"));
+
+  if (a.status === "expired") {
+    blockers.push(text("Истёкшая виза / статус в Великобритании", "Expired UK permission / status"));
+  }
+  if (a.immigrationHistory && !["none", "unknown", ""].includes(a.immigrationHistory)) {
+    blockers.push(text("Были отказы или нарушения (обязательно указывать в анкете UKVI)", "Prior refusal or breach (must be disclosed to UKVI)"));
+  }
+
+  const goodEnglish = ["good", "fluent", "exempt"].includes(a.english);
+  const hasDegree = ["bachelor", "master", "phd"].includes(a.education);
+  const strongTalent = ["yes", "research"].includes(a.talent);
+
+  switch (id) {
+    case "globaltalent":
+      met.push(
+        text(
+          "Не нужны оффер, спонсор, диплом вуза и тест по английскому для визы",
+          "No job offer, sponsor, university degree, or English test required"
+        )
+      );
+      if (strongTalent) {
+        met.push(
+          text(
+            "Есть сильная основа для одобрения (Endorsement) — путь к ILR за 3–5 лет",
+            "Strong basis for endorsement — leads to ILR in 3–5 years"
+          )
+        );
+      } else {
+        missing.push(
+          text(
+            "Нужны достижения для endorsement (Tech Nation / Arts Council / Royal Society / UKRI) или премия из списка",
+            "Requires endorsement (Tech Nation / Arts Council / Royal Society / UKRI) or eligible prestigious prize"
+          )
+        );
+      }
+      missing.push(
+        text(
+          "Обычно нужны 3 рекомендательных письма и портфолио доказательств влияния (до 10 документов)",
+          "Typically requires 3 reference letters and evidence portfolio (up to 10 documents)"
+        )
+      );
+      break;
+
+    case "skilled":
+      if (a.jobOffer === "yes" && a.sponsor === "yes") {
+        met.push(text("Есть оффер и лицензированный спонсор", "Job offer and licensed sponsor confirmed"));
+      } else if (a.jobOffer === "no" || a.sponsor === "no") {
+        blockers.push(
+          text(
+            "Без предложения работы и лицензированного спонсора (CoS) податься на Skilled Worker нельзя",
+            "Skilled Worker requires a job offer from a licensed UK sponsor with a Certificate of Sponsorship"
+          )
+        );
+      } else {
+        missing.push(text("Нужны оффер от лицензированного работодателя и Certificate of Sponsorship (CoS)", "Licensed sponsor offer and CoS required"));
+      }
+      if (a.salary === "41700plus") {
+        met.push(text("Зарплата от £41 700 соответствует общему порогу", "Salary £41,700+ meets general threshold"));
+      } else if (["under25", "25-35"].includes(a.salary)) {
+        blockers.push(
+          text(
+            "Ожидаемая зарплата ниже общего порога £41 700 (проверьте скидки New Entrant / PhD / ставку SOC)",
+            "Expected salary is below the £41,700 general threshold (check New Entrant / PhD / going-rate exceptions)"
+          )
+        );
+      } else {
+        missing.push(text("Проверьте соответствие зарплаты порогу £41 700 и ставке профессии (going rate)", "Verify salary against £41,700 threshold and occupation going rate"));
+      }
+      if (goodEnglish) met.push(text("Уровень английского подходит под требование визы", "English level appears sufficient"));
+      else if (["none", "basic"].includes(a.english)) blockers.push(text("Нужен подтверждённый английский не ниже B1/B2 (IELTS UKVI)", "Confirmed English test (B1/B2 UKVI) is required"));
+      break;
+
+    case "health":
+      if (a.jobOffer === "yes" && a.sponsor === "yes") {
+        met.push(text("Подходящий спонсор в сфере медицины/ухода; освобождение от сбора IHS", "Eligible sponsor confirmed; exempt from Immigration Health Surcharge"));
+      } else {
+        blockers.push(text("Нужен оффер от одобренного работодателя NHS / медицины / соц. ухода и CoS", "Requires eligible NHS/healthcare/care sponsor offer and CoS"));
+      }
+      if (a.occupation === "care") {
+        missing.push(text("Для social care действуют жёсткие ограничения на привоз семьи и найм из-за рубежа", "Strict restrictions apply to care workers regarding dependants and overseas hiring"));
+      }
+      break;
+
+    case "graduate":
+      if (a.ukExperience === "graduate") met.push(text("Окончание британского вуза даёт право проверить Graduate visa без спонсора", "UK degree completion enables unsponsored Graduate visa check"));
+      if (a.residence === "outside") blockers.push(text("Подача на Graduate visa возможна только находясь внутри Великобритании", "Must apply from inside the UK on valid Student permission"));
+      missing.push(text("Не засчитывается напрямую в 5-летний срок для постоянного проживания (ILR)", "Does not count directly towards the 5-year ILR settlement route"));
+      break;
+
+    case "hpi":
+      if (hasDegree) met.push(text("Есть высшее образование для проверки по списку топ-вузов HPI", "Degree level available to check against GOV.UK HPI list"));
+      else blockers.push(text("Для HPI нужен диплом бакалавра+ из списка топ-вузов мира за последние 5 лет", "HPI requires a bachelor's+ from an eligible global university within 5 years"));
+      missing.push(text("Нужно подтверждение Ecctis, английский B1+ и средства (£1 270 на 28 дней). Не ведёт напрямую к ILR", "Requires Ecctis check, B1+ English, and £1,270 funds; no direct ILR path"));
+      break;
+
+    case "yms":
+      if (YMS_35_CITIZENSHIPS.has(a.citizenship) || YMS_30_CITIZENSHIPS.has(a.citizenship)) {
+        met.push(text("Гражданство входит в программу Youth Mobility Scheme", "Citizenship participates in Youth Mobility Scheme"));
+      } else {
+        blockers.push(text("Гражданство не участвует в стандартной программе YMS", "Citizenship not eligible for standard YMS"));
+      }
+      if (a.funds === "no") blockers.push(text("Нужны сбережения от £2 530 на счёте в течение 28 дней", "Requires £2,530 in savings held for 28 days"));
+      else missing.push(text("Временная виза на 2 года (до 3 для AU/NZ/CA); не засчитывается напрямую в 5 лет ILR", "Temporary 2-year visa (up to 3 for AU/NZ/CA); no direct 5-year ILR credit"));
+      break;
+
+    case "student":
+      if (a.studyOffer === "yes" && a.cas === "yes") met.push(text("Есть зачисление и номер CAS", "Confirmed offer and CAS received"));
+      else missing.push(text("Нужны предложение от лицензированного учебного заведения и CAS", "Licensed institution offer and CAS required"));
+      if (a.funds === "no") blockers.push(text("Обязательно показать деньги на обучение + проживание (правило 28 дней) или официального спонсора", "Proof of tuition + living funds (28-day rule) or official sponsor is mandatory"));
+      else if (["yes", "sponsor"].includes(a.funds)) met.push(text("Отмечены средства или спонсор/стипендия", "Funds or scholarship noted"));
+      if (a.education === "bachelor" || a.education === "master") {
+        missing.push(text("На большинстве taught Master's нельзя перевозить супругов/детей как иждивенцев", "Most taught Master's students cannot bring dependants"));
+      }
+      break;
+
+    case "family":
+      if (["british", "settled"].includes(a.family)) met.push(text("Спонсор — гражданин UK или обладатель ILR/settled status", "British/settled sponsor identified"));
+      else if (a.family === "visa") missing.push(text("Родственник на временной визе — проверяйте правила Dependant visa (не Family visa)", "Relative is on a temporary visa — check Dependant route rules"));
+      else if (a.family === "other") blockers.push(text("Дальние родственники почти никогда не подходят под UK Family visa", "Other relatives rarely qualify for UK Family visa"));
+      if (!["married", "2plus"].includes(a.relationship)) missing.push(text("Нужен официальный брак/civil partnership либо доказательства устойчивых отношений", "Official marriage/civil partnership or strong durable-relationship proof needed"));
+      missing.push(text("Порог дохода спонсора — от £29 000/год (или эквивалент сбережениями) + английский A1", "Sponsor financial rule: £29,000/yr income (or savings) + A1 English"));
+      break;
+
+    case "innovator":
+      if (a.business === "innovative") met.push(text("Инновационный проект подходит по типу под Innovator Founder", "Innovative project aligns with Innovator Founder"));
+      else if (a.business === "invest") blockers.push(text("Пассивные инвестиции не подходят — виза инвестора Tier 1 закрыта", "Passive investment does not qualify — Tier 1 Investor is closed"));
+      else missing.push(text("Обычный малый бизнес (без инновационности и масштабируемости) не одобрят", "Ordinary local businesses rarely pass endorsement"));
+      missing.push(text("Нужно одобрение (endorsement) аккредитованной организации и английский B2", "Endorsement from an approved body and B2 English required"));
+      break;
+
+    case "visitor":
+      if (UK_ETA_CITIZENSHIPS.has(a.citizenship)) {
+        met.push(text("Для граждан вашей страны обычно достаточно электронного разрешения UK ETA", "Your nationality typically uses UK ETA rather than a full visa"));
+      } else {
+        missing.push(text("Требуется полноценная виза Standard Visitor до поездки", "Full Standard Visitor visa required before travel"));
+      }
+      if (a.funds === "no") blockers.push(text("Нужны средства на поездку и доказательство связей с родиной", "Trip funds and home-country ties are required"));
+      missing.push(text("Запрещены работа на британскую компанию и фактическое проживание через частые визиты", "Paid UK work and living via frequent visits are prohibited"));
+      break;
+
+    case "settlement":
+      if (a.status === "euss") met.push(text("Pre-settled / EUSS статус позволяет проверить переход на Settled status", "Pre-settled / EUSS status supports checking Settled status upgrade"));
+      else if (a.residence === "outside" || a.status === "none") blockers.push(text("Нельзя получить ILR напрямую из-за границы — сначала нужен квалифицирующий маршрут (3–5 лет)", "Cannot apply for ILR directly from abroad — complete a qualifying route (3–5 yrs) first"));
+      missing.push(text("Потребуются Life in the UK Test, английский B1+ и соблюдение лимита отсутствий", "Life in the UK Test, B1+ English and continuous residence limits apply"));
+      break;
+
+    case "protection":
+      if (a.residence === "outside") blockers.push(text("Подача на убежище в Великобритании возможна только находясь внутри страны", "UK asylum can only be claimed while physically inside the UK"));
+      else met.push(text("Нахождение внутри страны соответствует правилу места подачи", "UK presence satisfies filing location requirement"));
+      missing.push(text("Необходима индивидуальная юридическая оценка обстоятельств и доказательств", "Individual legal assessment and evidence are required"));
+      break;
+  }
+
+  let status: RouteStatus = "low";
+  if (score >= 65 && blockers.length === 0) status = "strong";
+  else if (score >= 35) status = "conditional";
+  return { score, status, met, missing, blockers };
+}
+
 function getRouteWarning(
   id: string,
   a: Answers,
-  isEnglish: boolean,
+  isEnglish: boolean
 ): string | null {
   const warning = (ru: string, en: string) => (isEnglish ? en : ru);
-
-  if (id === "yms") {
-    return warning(
-      "Доступность Youth Mobility Scheme зависит от гражданства, возраста и действующих соглашений. Этот инструмент не заменяет официальную проверку.",
-      "Youth Mobility Scheme eligibility depends on nationality, age and current arrangements. This tool is not an official eligibility check.",
-    );
-  }
-  if (id === "skilled" && a.jobOffer !== "yes") {
-    return warning(
-      "Для Skilled Worker обычно требуется предложение подходящей работы от лицензированного работодателя и Certificate of Sponsorship.",
-      "Skilled Worker normally requires an eligible job offer from a licensed sponsor and a Certificate of Sponsorship.",
-    );
-  }
-  if (id === "health") {
-    return warning(
-      "Не каждая работа в медицине или социальном уходе подходит для Health and Care Worker visa. Проверьте профессию и статус работодателя.",
-      "Not every healthcare or care role qualifies for the Health and Care Worker visa. Check the occupation and sponsor.",
-    );
-  }
-  if (id === "student" && !a.cas) {
-    return warning(
-      "Для подачи обычно требуется CAS от лицензированного учебного заведения. Проверьте также требования к финансам и английскому языку.",
-      "A CAS from a licensed education provider is normally needed. Check the financial and English language requirements too.",
-    );
-  }
-  if (id === "family") {
-    return warning(
-      "Финансовые требования и критерии отношений зависят от категории и статуса спонсора. Проверьте действующие правила до подачи.",
-      "Financial and relationship requirements depend on the category and sponsor's status. Check the current rules before applying.",
-    );
-  }
-  if (id === "innovator") {
-    return warning(
-      "Нужна проверка соответствия критериям Innovator Founder и требованиям к одобрению проекта. Обычного бизнес-плана может быть недостаточно.",
-      "You must meet Innovator Founder criteria and endorsement requirements. A standard business plan may not be sufficient.",
-    );
-  }
-  if (id === "visitor") {
-    return warning(
-      "Проверьте, требуется ли вам Standard Visitor visa, ETA или иной документ. Это зависит от гражданства и цели поездки.",
-      "Check whether you need a Standard Visitor visa, ETA or another document. This depends on nationality and purpose of travel.",
-    );
-  }
-  if (id === "settlement") {
-    return warning(
-      "Не все визовые маршруты ведут к постоянному проживанию. Проверьте требования именно для вашего текущего статуса и маршрута.",
-      "Not all visa routes lead to settlement. Check the rules for your specific current status and route.",
-    );
-  }
-  if (id === "protection") {
-    return warning(
-      "Этот результат не определяет право на убежище. Для оценки обстоятельств обратитесь к квалифицированному специалисту.",
-      "This result does not determine asylum eligibility. Consult a qualified professional for an assessment of your circumstances.",
-    );
-  }
-  if (id === "globaltalent") {
-    return warning(
-      "Для Global Talent действуют отдельные критерии по области деятельности, одобрению и доказательствам достижений.",
-      "Global Talent has specific field-based criteria, endorsement rules and evidence requirements.",
-    );
-  }
-  if (id === "hpi") {
-    return warning(
-      "Проверьте актуальный список университетов и требования к дате получения квалификации. Не любой зарубежный диплом подходит.",
-      "Check the current eligible university list and qualification award-date rules. Not every overseas degree qualifies.",
-    );
-  }
-
-  return null;
+  const warnings: Record<string, [string, string]> = {
+    globaltalent: [
+      "Не требует оффера, диплома или сбережений на учёбу, но обязательно одобрение (endorsement) или престижная награда.",
+      "No job offer, degree, or tuition funds needed, but endorsement or eligible prize is mandatory.",
+    ],
+    skilled: [
+      "Нужны лицензированный работодатель (CoS), английский и зарплата по общему порогу £41 700 (или применимой скидке).",
+      "Requires licensed sponsor (CoS), English proof, and meeting £41,700 threshold (or applicable discount).",
+    ],
+    health: [
+      "Освобождена от сбора IHS, но не каждая работа подходит; для social care действуют ограничения по семье.",
+      "Exempt from IHS, though strict rules apply to eligible SOC codes and social care dependants.",
+    ],
+    graduate: [
+      "Подача только изнутри UK после окончания подходящего вуза. Не идёт напрямую в зачёт 5 лет на ILR.",
+      "Apply inside the UK after qualifying study. Does not count directly towards 5-year ILR.",
+    ],
+    hpi: [
+      "Только выпускники топ-вузов из списка GOV.UK за последние 5 лет. Не ведёт напрямую к ILR.",
+      "Only recent (5 yrs) graduates of GOV.UK eligible top universities. No direct ILR path.",
+    ],
+    yms: [
+      "Доступна ограниченному списку стран (AU/NZ/CA/KR до 35 лет, JP до 30) со сбережениями £2 530.",
+      "Limited to eligible nationalities (AU/NZ/CA/KR to 35, JP to 30) with £2,530 funds.",
+    ],
+    student: [
+      "Нужны CAS от лицензированного вуза и средства на 28 дней; для taught Master's ограничены иждивенцы.",
+      "Requires CAS and 28-day funds proof; dependant rules are restricted for taught Master's.",
+    ],
+    family: [
+      "Порог дохода спонсора — от £29 000/год; при временной визе родственника проверяйте Dependant route.",
+      "Sponsor financial threshold is £29,000/yr; temporary visa holders use Dependant rules.",
+    ],
+    innovator: [
+      "Нужно endorsement за инновационность, жизнеспособность и масштабируемость. Tier 1 Investor закрыта.",
+      "Endorsement for innovation, viability and scalability required. Tier 1 Investor is closed.",
+    ],
+    visitor: [
+      "Проверьте, нужна ли вам UK ETA или полноценная Standard Visitor visa. Работа запрещена.",
+      "Check whether UK ETA or Standard Visitor visa is required. Paid UK work is prohibited.",
+    ],
+    settlement: [
+      "Доступно только после 3–5 лет на квалифицирующем маршруте (или по EUSS) и сдачи Life in the UK Test.",
+      "Only after 3–5 yrs on an ILR-eligible route (or EUSS) plus Life in the UK Test.",
+    ],
+    protection: [
+      "Подача только изнутри UK. Анкета не оценивает обоснованность заявления на убежище.",
+      "Claim must be made inside the UK. Questionnaire does not assess claim merits.",
+    ],
+  };
+  const pair = warnings[id];
+  return pair ? warning(pair[0], pair[1]) : null;
 }
 
 export const ukQuizConfig: CountryQuizConfig = {
@@ -1015,6 +1280,7 @@ export const ukQuizConfig: CountryQuizConfig = {
   routes: ROUTES,
   copy: { ru: tRu, en: tEn },
   getRouteScore,
+  evaluateRoute: evaluateUkRoute,
   getRouteWarning,
   officialLinks: {
     noticeUrl: "https://www.gov.uk/browse/visas-immigration",
@@ -1038,5 +1304,8 @@ export const ukQuizConfig: CountryQuizConfig = {
       labelEn: "Official asylum information",
       labelRu: "Официальная информация об убежище",
     },
+  },
+  conditions: {
+    hasExpiredStatus: (answers) => answers.status === "expired",
   },
 };
