@@ -92,6 +92,11 @@ export function mapWorldToCountryAnswers(
       if (world.age === "30-35") mapped.age = "30-34";
       else if (world.age === "36-44") mapped.age = "35-44";
       else mapped.age = world.age;
+    } else if (countryId === "ca") {
+      if (world.age === "18-29") mapped.age = "18to29";
+      else if (world.age === "30-35") mapped.age = "30to35";
+      else if (world.age === "36-44") mapped.age = "36to44";
+      else mapped.age = world.age;
     } else {
       mapped.age = world.age;
     }
@@ -99,7 +104,8 @@ export function mapWorldToCountryAnswers(
 
   if (world.goal) {
     if (world.goal === "permanent") {
-      mapped.goal = countryId === "de" ? "permanent" : "settle";
+      mapped.goal =
+        countryId === "de" || countryId === "ca" ? "permanent" : "settle";
     } else if (world.goal === "temporary") {
       mapped.goal = "visit";
     } else {
@@ -115,6 +121,10 @@ export function mapWorldToCountryAnswers(
       if (world.language === "advanced") mapped.english = "c1";
       else if (world.language === "intermediate") mapped.english = "b1";
       else mapped.english = world.language;
+    } else if (countryId === "ca") {
+      if (world.language === "advanced") mapped.english = "fluent";
+      else if (world.language === "none") mapped.english = "basic";
+      else mapped.english = world.language;
     } else {
       mapped.english = world.language;
     }
@@ -124,8 +134,22 @@ export function mapWorldToCountryAnswers(
     mapped.german = world.german;
   }
 
+  if (countryId === "ca" && world.french) {
+    mapped.french = world.french;
+  }
+
   if (world.education) {
-    mapped.education = world.education;
+    if (countryId === "ca") {
+      if (world.education === "school" || world.education === "none") {
+        mapped.education = "secondary";
+      } else if (world.education === "vocational") {
+        mapped.education = "college";
+      } else {
+        mapped.education = world.education;
+      }
+    } else {
+      mapped.education = world.education;
+    }
   }
 
   if (world.job === "offer") mapped.jobOffer = "yes";
@@ -169,15 +193,22 @@ export function mapWorldToCountryAnswers(
     mapped.goal = "talent";
   }
 
-  if (world.experience === "none" || world.experience === "under2") {
-    mapped.workExperience =
-      world.experience === "none"
-        ? countryId === "uk" || countryId === "de"
-          ? "none"
-          : "0"
-        : "under2";
-  } else if (world.experience === "2-5" || world.experience === "5plus") {
-    mapped.workExperience = world.experience;
+  if (world.experience) {
+    if (countryId === "ca") {
+      if (world.experience === "none") mapped.workExperience = "none";
+      else if (world.experience === "under2") mapped.workExperience = "under1";
+      else if (world.experience === "2-5") mapped.workExperience = "1to2";
+      else if (world.experience === "5plus") mapped.workExperience = "3plus";
+    } else if (world.experience === "none" || world.experience === "under2") {
+      mapped.workExperience =
+        world.experience === "none"
+          ? countryId === "uk" || countryId === "de"
+            ? "none"
+            : "0"
+          : "under2";
+    } else if (world.experience === "2-5" || world.experience === "5plus") {
+      mapped.workExperience = world.experience;
+    }
   }
 
   if (world.funds === "high" || world.funds === "medium") mapped.funds = "yes";
@@ -187,6 +218,8 @@ export function mapWorldToCountryAnswers(
   if (world.immigrationHistory) {
     if (world.immigrationHistory === "criminal") {
       mapped.immigrationHistory = countryId === "de" ? "violation" : "other";
+    } else if (world.immigrationHistory === "violation" && countryId === "ca") {
+      mapped.immigrationHistory = "other";
     } else if (world.immigrationHistory === "none" && countryId === "de") {
       mapped.immigrationHistory = "no";
     } else if (world.immigrationHistory !== "prefer_not") {
@@ -317,6 +350,24 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
     else parsed.german = lvl;
   } else if (/без немецк\w*|нет немецк\w*|немецк\w*\s+нулев/.test(text)) {
     parsed.german = "none";
+  }
+
+  const frMatch = text.match(
+    /(?:француз\w*|french|français)\s*(?:язык\w*)?\s*[-:]?\s*(c[12]|b2|b1|a2|a1|свободн|средн|нет|none|fluent|intermediate|basic)/
+  );
+  if (frMatch) {
+    const lvl = frMatch[1];
+    if (["c1", "c2", "b2", "свободн", "fluent"].includes(lvl)) {
+      parsed.french = "fluent";
+    } else if (["b1", "средн", "intermediate"].includes(lvl)) {
+      parsed.french = "intermediate";
+    } else if (["a1", "a2", "basic"].includes(lvl)) {
+      parsed.french = "basic";
+    } else {
+      parsed.french = "none";
+    }
+  } else if (/tef|tcf/.test(text)) {
+    parsed.french = "test";
   }
 
   if (/свободн|fluent|native|\bc1\b|\bc2\b/.test(text)) {
