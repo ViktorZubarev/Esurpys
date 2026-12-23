@@ -5,6 +5,8 @@ import type {
   QuizOption,
   QuizQuestion,
   QuizRoute,
+  RouteEvaluation,
+  RouteStatus,
 } from "@/lib/country-quiz-types";
 
 const opt = (value: string, ru: string, en: string): QuizOption => ({
@@ -55,7 +57,7 @@ const questions: QuizQuestion[] = [
       opt("ca", "Канада", "Canada"),
       opt("us", "США", "United States"),
       opt("gb", "Великобритания", "United Kingdom"),
-      opt("de", "Германия", "Germany"),
+      opt("eu", "Другая страна ЕС/ЕЭЗ или Швейцария", "Another EU/EEA country or Switzerland"),
       opt("fr", "Франция", "France"),
       opt("other", "Другое гражданство", "Other citizenship"),
       opt("unknown", "Не уверен(а)", "Not sure"),
@@ -612,186 +614,403 @@ const ROUTES: QuizRoute[] = [
     officialUrl: "https://ind.nl/en/asylum",
   },
 ];
-function getRouteScore(id: string, a: Answers): number {
-  const goal = a.goal;
-  const hasJob = a.jobOffer === "yes";
-  const hasSponsor = a.sponsor === "yes";
-  const hasFunds = ["yes", "sponsor"].includes(a.funds);
-  const hasStudyOffer = a.studyOffer === "yes";
-  const recognisedStudySponsor = a.studySponsor === "yes";
-  const familySponsor = ["dutch", "eu", "resident", "protection"].includes(a.family);
-  const eligibleSalary = ["high", "veryhigh"].includes(a.salary);
+const NL_EU_CITIZENSHIPS = new Set(["de", "fr", "eu"]);
+const NL_MVV_EXEMPT = new Set(["us", "ca", "gb", "au", "nz", "jp", "kr"]);
+const NL_VISA_FREE_90 = new Set([
+  "us",
+  "ca",
+  "gb",
+  "au",
+  "nz",
+  "jp",
+  "kr",
+  "br",
+  "mx",
+  "ua",
+  "ge",
+]);
 
+function isEuNl(a: Answers): boolean {
+  return NL_EU_CITIZENSHIPS.has(a.citizenship) || a.status === "eu-free";
+}
+
+function hasNlDegree(edu?: string): boolean {
+  return ["bachelor", "master", "phd"].includes(edu ?? "");
+}
+
+function hasNlFunds(funds?: string): boolean {
+  return funds === "yes" || funds === "sponsor";
+}
+
+function hasAdverseHistory(a: Answers): boolean {
+  return ["refusal", "overstay", "deportation"].includes(a.immigrationHistory);
+}
+
+function finalize(
+  score: number,
+  met: string[],
+  missing: string[],
+  blockers: string[]
+): RouteEvaluation {
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  let status: RouteStatus = "conditional";
+  if (blockers.length > 0 || clamped < 35) status = "low";
+  else if (clamped >= 68 && missing.length <= 2) status = "strong";
+  return { score: clamped, status, met, missing, blockers };
+}
+
+function evaluateNlRoute(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): RouteEvaluation {
+  const txt = (ru: string, en: string) => (isEnglish ? en : ru);
+  const met: string[] = [];
+  const missing: string[] = [];
+  const blockers: string[] = [];
   let score = 0;
 
+  const eu = isEuNl(a);
+  const hasJob = a.jobOffer === "yes";
+  const hasSponsor = a.sponsor === "yes";
+  const degree = hasNlDegree(a.education);
+  const fundsOk = hasNlFunds(a.funds);
+  const under30 = a.age === "under18" || a.age === "18-29";
+  const highSalary = ["high", "veryhigh"].includes(a.salary);
+  const veryHighSalary = a.salary === "veryhigh";
+  const midSalary = a.salary === "medium";
+  const exp2Plus = ["2-5", "5plus"].includes(a.experience);
+  const mvvExempt = NL_MVV_EXEMPT.has(a.citizenship);
+  const visaFree90 = NL_VISA_FREE_90.has(a.citizenship);
+  const adverse = hasAdverseHistory(a);
+
+  if (a.status === "expired" && id !== "protection") {
+    blockers.push(
+      txt(
+        "Срок действия ВНЖ истёк — срочно проверьте статус в IND.",
+        "Your residence permit has expired — clarify your status urgently with the IND."
+      )
+    );
+    score -= 24;
+  }
+
+  if (a.passport === "no" && id !== "protection") {
+    blockers.push(
+      txt("Требуется действующий паспорт.", "A valid passport is required.")
+    );
+    score -= 10;
+  }
+
+  if (adverse && id !== "protection") {
+    missing.push(
+      txt(
+        "Предыдущие отказы, оверстей или запрет на въезд проверяются IND индивидуально.",
+        "Previous refusals, overstays, or entry bans are reviewed individually by the IND."
+      )
+    );
+    score -= 10;
+  }
+
+  if (eu && ["hsm", "bluecard", "work", "orientation"].includes(id)) {
+    return finalize(
+      14,
+      [
+        txt(
+          "Гражданство ЕС/ЕЭЗ/Швейцарии даёт право жить и работать в Нидерландах без визы IND.",
+          "EU/EEA/Swiss citizenship gives you freedom to live & work without an IND permit."
+        ),
+      ],
+      [],
+      [
+        txt(
+          "Рабочее разрешение IND обычно не требуется гражданам ЕС/ЕЭЗ.",
+          "IND work residence permits are generally unnecessary for EU/EEA citizens."
+        ),
+      ]
+    );
+  }
+
   switch (id) {
-    case "hsm":
-      if (goal !== "work" && goal !== "settle") return 0;
-      score = 10;
-      if (hasJob) score += 25;
-      if (hasSponsor) score += 30;
-      if (eligibleSalary) score += 20;
+    case "hsm": {
+      if (["work", "settle"].includes(a.goal)) score += 18;
+      if (hasJob) {
+        score += 24;
+        met.push(txt("Есть предложение работы в Нидерландах.", "Concrete Dutch job offer present."));
+      } else {
+        score -= 18;
+        missing.push(txt("Для HSM обязательно предложение работы от признанного спонсора IND.", "HSM requires a job offer from an IND-recognised sponsor."));
+      }
+      if (hasSponsor) {
+        score += 26;
+        met.push(txt("Работодатель — признанный спонсор IND.", "Employer is an IND-recognised sponsor."));
+      } else {
+        score -= 14;
+        missing.push(txt("Проверьте, есть ли работодатель в публичном реестре спонсоров IND (если нет — рассмотрите EU Blue Card).", "Confirm employer is on the IND public register (otherwise check EU Blue Card)."));
+      }
+      if (veryHighSalary || (under30 && highSalary)) {
+        score += 20;
+        met.push(txt("Ожидаемая зарплата соответствует ориентиру IND.", "Expected salary aligns with IND threshold."));
+      } else if (midSalary && ["yes-nl", "yes-foreign"].includes(a.graduation)) {
+        score += 18;
+        met.push(txt("Сниженный порог HSM доступен после Orientation Year.", "Reduced HSM salary rate applies after Orientation Year."));
+      } else {
+        missing.push(
+          txt(
+            "Зарплата должна соответствовать порогу HSM (без 8% отпускных): ориентир ~€5 688+/мес (30+), ~€4 171+ (<30) или ~€2 989+ после Zoekjaar.",
+            "Salary must meet the HSM threshold (excl. 8% holiday allowance): ~€5,688+/mo (30+), ~€4,171+ (<30), or ~€2,989+ reduced Zoekjaar rate."
+          )
+        );
+      }
       if (["it", "engineering", "science", "finance", "health"].includes(a.occupation)) score += 5;
-      if (["master", "phd"].includes(a.education)) score += 5;
-      if (a.jobOffer === "no") score -= 20;
-      if (a.sponsor === "no") score -= 15;
-      return Math.max(0, Math.min(score, 95));
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "bluecard":
-      if (goal !== "work" && goal !== "settle") return 0;
-      score = 10;
-      if (hasJob) score += 25;
-      if (eligibleSalary) score += 20;
-      if (["bachelor", "master", "phd"].includes(a.education)) score += 20;
-      if (["2-5", "5plus"].includes(a.experience)) score += 10;
-      if (a.jobOffer === "no") score -= 15;
-      return Math.max(0, Math.min(score, 85));
+    case "bluecard": {
+      if (["work", "settle"].includes(a.goal)) score += 18;
+      if (hasJob) {
+        score += 24;
+        met.push(txt("Есть предложение работы (проверьте длительность контракта от 6 мес.).", "Job offer present (contract must be 6+ months)."));
+      } else {
+        score -= 18;
+        missing.push(txt("Требуется контракт от работодателя в Нидерландах (при этом спонсорство IND НЕ обязательно!).", "Requires a Dutch employment contract (IND-recognised sponsor NOT required!)."));
+      }
+      if (degree) {
+        score += 22;
+        met.push(txt("Высшее образование подходит под EU Blue Card.", "Higher education degree fits EU Blue Card rules."));
+      } else if (a.occupation === "it" && exp2Plus) {
+        score += 14;
+        met.push(txt("IT-специалисты могут проверить трек по опыту (3+ года за 7 лет).", "IT specialists may check the experience track (3+ yrs in 7 yrs)."));
+      } else {
+        score -= 16;
+        missing.push(txt("Обычно нужен диплом вуза (3+ года обучения) или релевантный IT-опыт.", "Normally requires a 3+ yr higher-education degree or qualifying IT experience."));
+      }
+      if (veryHighSalary || (highSalary && ["yes-nl", "yes-foreign"].includes(a.graduation))) {
+        score += 18;
+        met.push(txt("Зарплата близка к порогу EU Blue Card NL.", "Salary aligns with NL EU Blue Card threshold."));
+      } else {
+        missing.push(txt("Проверьте порог Blue Card (~€5 688+/мес стандартный или сниженный ~€4 551+ для выпускников последних 3 лет).", "Check Blue Card floor (~€5,688+/mo standard or ~€4,551+ recent-grad rate)."));
+      }
+      if (a.sponsor === "no") {
+        met.push(txt("Плюс Blue Card: работодатель не обязан быть признанным спонсором IND.", "Blue Card advantage: employer does NOT need IND-recognised sponsor status."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "work":
-      if (goal !== "work") return 0;
-      score = 15;
-      if (hasJob) score += 25;
-      if (a.jobOffer === "discussing") score += 10;
-      if (["2-5", "5plus"].includes(a.experience)) score += 10;
-      if (["it", "engineering", "health", "trade", "finance"].includes(a.occupation)) score += 5;
-      if (a.jobOffer === "no") score -= 10;
-      return Math.max(0, Math.min(score, 75));
+    case "work": {
+      if (a.goal === "work") score += 16;
+      if (hasJob) {
+        score += 26;
+        met.push(txt("Есть предложение работы.", "Job offer present."));
+      } else {
+        score -= 16;
+        missing.push(txt("Нужно предложение работы от нидерландского работодателя.", "Requires a job offer from a Dutch employer."));
+      }
+      if (exp2Plus) score += 12;
+      missing.push(
+        txt(
+          "Обычное разрешение (GVVA/TWV) требует проверки рынка труда ЕС (доказать, что нет кандидатов из ЕС/ЕЭЗ) — сложнее, чем HSM или Blue Card.",
+          "Standard GVVA/TWV requires an EU labour-market test — substantially harder than HSM or Blue Card."
+        )
+      );
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "orientation":
-      if (goal !== "orientation" && goal !== "work") return 0;
-      score = 10;
-      if (a.graduation === "yes-nl") score += 55;
-      if (a.graduation === "yes-foreign") score += 35;
-      if (a.graduation === "current") score += 5;
-      if (a.education === "master" || a.education === "phd") score += 10;
-      if (a.graduation === "no") score = 0;
-      return Math.max(0, Math.min(score, 85));
+    case "orientation": {
+      if (a.goal === "orientation") score += 26;
+      else if (["work", "settle"].includes(a.goal)) score += 12;
+      if (a.graduation === "yes-nl") {
+        score += 48;
+        met.push(txt("Недавний выпускник вуза в Нидерландах — прямое право на Orientation Year (Zoekjaar, 1 год без оффера!).", "Recent Dutch university graduate — directly eligible for Orientation Year (1 yr, no job offer!)."));
+        missing.push(txt("Подать можно в течение 3 лет после выпуска (даёт право работать без ограничений и сниженный порог HSM).", "Apply within 3 yrs of graduating (grants unrestricted work & reduced HSM salary floor)."));
+      } else if (a.graduation === "yes-foreign") {
+        score += 34;
+        met.push(txt("Недавний зарубежный выпускник — возможно право на Zoekjaar.", "Recent foreign graduate — may qualify for Orientation Year."));
+        missing.push(txt("Вуз должен входить в топ-200 мировых рейтингов (QS/THE/ARWU) для магистратуры/PhD/постдока (в течение 3 лет).", "University must be top-200 ranked (QS/THE/ARWU) for Master's/PhD/post-doc within last 3 yrs."));
+      } else if (a.graduation === "current") {
+        score += 18;
+        missing.push(txt("Подача возможна только после завершения обучения и получения диплома.", "Can only apply once your qualifying degree is completed."));
+      } else {
+        score -= 32;
+        blockers.push(txt("Orientation Year доступен только выпускникам голландских или топ-200 мировых вузов за последние 3 года.", "Orientation Year is strictly for Dutch or top-200 global graduates from the last 3 years."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "student":
-      if (goal !== "study") return 0;
-      score = 15;
-      if (hasStudyOffer) score += 30;
-      if (recognisedStudySponsor) score += 25;
-      if (hasFunds) score += 15;
-      if (["good", "fluent"].includes(a.english)) score += 5;
-      if (a.studyOffer === "no") score -= 10;
-      if (a.studySponsor === "no") score -= 20;
-      return Math.max(0, Math.min(score, 95));
+    case "student": {
+      if (eu) {
+        score += 86;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — учёба без студенческой визы IND.", "EU/EEA citizenship — study without an IND student permit."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "study") score += 26;
+      else if (under30 && !degree && !hasJob) score += 10;
+      if (a.studyOffer === "yes") {
+        score += 28;
+        met.push(txt("Есть зачисление от учебного заведения.", "Admission offer present."));
+      } else {
+        score -= 10;
+        missing.push(txt("Нужно зачисление в нидерландский вуз (признанный спонсор IND).", "Requires admission to an IND-recognised Dutch institution."));
+      }
+      if (a.studySponsor === "yes") {
+        score += 16;
+        met.push(txt("Учебное заведение — признанный спонсор IND.", "Institution is an IND-recognised sponsor."));
+      } else {
+        missing.push(txt("Убедитесь, что вуз входит в реестр признанных образовательных спонсоров IND.", "Confirm the school is an IND-recognised educational sponsor."));
+      }
+      if (fundsOk) {
+        score += 18;
+        met.push(txt("Финансовое обеспечение (проживание + учёба) доступно.", "Living and tuition funds appear available."));
+      } else {
+        score -= 16;
+        missing.push(txt("Требуется подтвердить средства на проживание (~€1 094+/мес) + оплату обучения.", "Requires proof of living funds (~€1,094+/mo) plus tuition."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "family":
-      if (goal !== "family" && goal !== "settle") return 0;
-      score = 10;
-      if (familySponsor) score += 30;
-      if (["married", "registered", "durable"].includes(a.relationship)) score += 20;
-      if (hasFunds) score += 10;
-      if (a.family === "none") score = 0;
-      return Math.max(0, Math.min(score, 80));
+    case "family": {
+      if (a.goal === "family") score += 22;
+      if (["dutch", "eu", "resident", "protection"].includes(a.family)) {
+        score += 42;
+        met.push(txt("Есть близкий родственник/партнёр с законным статусом в Нидерландах.", "Close relative/partner has qualifying status in the Netherlands."));
+      } else {
+        return finalize(
+          0,
+          [],
+          [],
+          [txt("Не указан партнёр или близкий родственник в Нидерландах.", "No eligible partner or close relative in the Netherlands indicated.")]
+        );
+      }
+      if (["married", "registered", "durable", "child"].includes(a.relationship)) {
+        score += 18;
+        met.push(txt("Тип отношений подходит под воссоединение.", "Relationship category fits reunification rules."));
+      } else {
+        missing.push(txt("Нужно документально подтвердить брак, зарегистрированное партнёрство или устойчивые отношения.", "Must document marriage, registered partnership, or durable exclusive relationship."));
+      }
+      if (!mvvExempt && a.family !== "eu") {
+        missing.push(txt("Проверьте необходимость экзамена по интеграции за рубежом (MVV) — исключение для семей HSM/Blue Card и граждан US/CA/AU/NZ/JP/KR/UK.", "Check whether MVV + civic integration exam abroad applies (exempt for HSM/Blue Card families and US/CA/AU/NZ/JP/KR/UK nationals)."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "startup":
-      if (goal !== "business" && goal !== "work") return 0;
-      score = 10;
-      if (a.business === "innovative") score += 40;
-      if (a.business === "self-employed") score += 20;
-      if (a.business === "existing") score += 20;
-      if (hasFunds) score += 10;
-      if (["master", "phd"].includes(a.education)) score += 5;
-      if (a.business === "none") score = 0;
-      return Math.min(score, 85);
+    case "startup": {
+      if (eu) {
+        score += 86;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — бизнес и фриланс без стартап-визы.", "EU/EEA citizenship — start a business or freelance without a startup permit."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "business") score += 22;
+      if (a.citizenship === "us") {
+        score += 44;
+        met.push(txt("Гражданам США доступен договор DAFT — без балльной системы и фасилитатора (вклад от €4 500)!", "US citizens qualify for DAFT — bypasses points test and facilitator (€4,500 capital)!"));
+      } else if (a.citizenship === "jp") {
+        score += 40;
+        met.push(txt("Гражданам Японии доступен аналогичный договор о дружбе с Нидерландами.", "Japanese citizens qualify under the Dutch-Japanese Friendship Treaty."));
+      }
+      if (a.business === "innovative") {
+        score += 26;
+        met.push(txt("Инновационный проект подходит под Startup Visa (1 год).", "Innovative product/service fits the 1-year Startup Visa."));
+        missing.push(txt("Обязателен контракт с признанным IND фасилитатором и регистрация в KvK.", "Requires an agreement with an IND-recognised facilitator plus KvK registration."));
+      } else if (a.business === "self-employed" || a.business === "existing") {
+        score += 20;
+        if (!["us", "jp"].includes(a.citizenship)) {
+          missing.push(txt("Для самозанятых действует строгий балльный тест IND (опыт, бизнес-план и польза экономике Нидерландов).", "Non-treaty self-employment requires passing a strict IND points test (experience, plan, added value to NL)."));
+        }
+      } else if (!["us", "jp"].includes(a.citizenship)) {
+        score -= 24;
+        missing.push(txt("Нужен конкретный инновационный стартап или бизнес-план.", "Needs a concrete innovative startup or viable business plan."));
+      }
+      if (fundsOk) score += 12;
+      else missing.push(txt("Нужны средства на запуск и проживание.", "Requires living and business startup capital."));
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "visitor":
-      if (goal !== "visit") return 0;
-      if (a.visitDuration !== "short") return 0;
-      score = 40;
-      if (a.passport === "yes") score += 20;
-      if (hasFunds) score += 20;
-      if (["eu", "uk", "us", "ca", "au", "nz", "jp", "kr"].includes(a.citizenship)) score += 10;
-      if (a.passport === "no") score -= 25;
-      return Math.max(0, Math.min(score, 90));
+    case "visitor": {
+      if (eu) {
+        score += 90;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — свободный въезд без лимита 90/180.", "EU/EEA citizenship — unrestricted entry without the 90/180 limit."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "visit") score += 28;
+      if (a.visitDuration === "short") {
+        score += 28;
+        met.push(txt("Краткосрочная поездка до 90 дней.", "Short stay up to 90 days."));
+      } else {
+        score -= 32;
+        blockers.push(txt("Шенгенская виза / безвиз до 90 дней НЕ подходят для работы или длительного переезда.", "Short-stay Schengen/visa-free entry CANNOT be used for employment or long-term relocation."));
+      }
+      if (visaFree90) {
+        score += 22;
+        met.push(txt("Безвизовый въезд в Шенген до 90/180 дней.", "Visa-free Schengen entry up to 90/180 days."));
+      } else {
+        missing.push(txt("Потребуется шенгенская виза C до поездки (работа запрещена).", "Requires a Schengen C visa applied for before travel (no work)."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "settlement":
-      if (goal !== "settle") return 0;
-      score = 10;
-      if (a.status === "valid") score += 20;
-      if (a.status === "eu-free") score += 15;
-      if (a.status === "temporary") score += 5;
-      if (a.status === "expired") score -= 15;
-      if (a.residence === "netherlands") score += 10;
-      if (a.family === "dutch") score += 5;
-      return Math.max(0, Math.min(score, 65));
+    case "settlement": {
+      if (eu) {
+        score += 86;
+        met.push(txt("ЕС/ЕЭЗ: право проживания сразу; постоянный статус после 5 лет.", "EU/EEA: immediate residence right; permanent right after 5 years."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "settle") score += 14;
+      if (a.residence === "netherlands" && a.status === "valid") {
+        score += 36;
+        met.push(txt("Вы уже законно проживаете в Нидерландах.", "Already lawfully residing in the Netherlands."));
+      } else {
+        score -= 36;
+        blockers.push(
+          txt(
+            "ПМЖ и гражданство нельзя получить сразу из-за рубежа — обычно нужно 5 лет законного проживания в Нидерландах.",
+            "PR/citizenship cannot be obtained directly from abroad — normally requires 5 yrs lawful residence in NL."
+          )
+        );
+      }
+      missing.push(txt("Потребуется экзамен по гражданской интеграции (Inburgering) и стабильный доход.", "Requires passing the civic integration exam (Inburgering) and stable independent income."));
+      return finalize(score, met, missing, blockers);
+    }
 
-    case "protection":
-      if (goal !== "protection" && a.protection !== "yes" && a.protection !== "unsure") return 0;
-      if (a.protection === "yes") return 75;
-      if (a.protection === "unsure" || goal === "protection") return 45;
-      return 0;
+    case "protection": {
+      if (a.protection === "yes") {
+        score += 62;
+        met.push(txt("Отмечена потребность в международной защите.", "Need for international protection indicated."));
+      } else if (a.protection === "unsure" || a.goal === "protection") {
+        score += 20;
+      } else {
+        return finalize(
+          0,
+          [],
+          [],
+          [txt("Убежище применимо только при реальном преследовании или опасности.", "Asylum applies only where persecution or serious danger exists.")]
+        );
+      }
+      if (a.citizenship === "ua") {
+        met.push(txt("Граждане Украины могут проверить актуальные правила временной защиты ЕС.", "Ukrainian nationals may check current EU temporary protection rules."));
+      }
+      if (a.residence !== "netherlands") {
+        missing.push(txt("Заявление об убежище в Нидерландах подаётся физически на территории страны (обычно через Ter Apel).", "Asylum claims in NL must be lodged physically inside the country (typically at Ter Apel)."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
 
     default:
-      return 0;
+      return finalize(0, [], [], []);
   }
 }
 
-function getRouteWarning(id: string, a: Answers, isEnglish: boolean): string | null {
-  const warning = (ru: string, en: string) => (isEnglish ? en : ru);
+function getRouteScore(id: string, a: Answers): number {
+  return evaluateNlRoute(id, a, false).score;
+}
 
-  if (id === "hsm" && (!a.jobOffer || a.jobOffer !== "yes" || a.sponsor !== "yes")) {
-    return warning(
-      "Обычно необходим работодатель, признанный спонсором IND, и зарплата не ниже действующего порога. Проверьте требования для вашей категории.",
-      "A recognised IND sponsor and salary meeting the applicable threshold are generally required. Check the rules for your category.",
-    );
-  }
-  if (id === "bluecard") {
-    return warning(
-      "Для EU Blue Card действуют отдельные критерии к квалификации, договору и зарплате. Сверьте текущие требования IND.",
-      "The EU Blue Card has specific qualification, contract and salary criteria. Check the current IND requirements.",
-    );
-  }
-  if (id === "work" && a.jobOffer !== "yes") {
-    return warning(
-      "Без конкретного работодателя определить подходящий вариант сложно. Для некоторых категорий работодателю требуется разрешение на работу.",
-      "Without a specific employer, the appropriate route is difficult to determine. Some categories require the employer to obtain a work permit.",
-    );
-  }
-  if (id === "orientation") {
-    return warning(
-      "Право на orientation year зависит от конкретного диплома, учебного заведения и срока подачи. Не каждый зарубежный диплом подходит.",
-      "Eligibility for the orientation year depends on the degree, institution and application timing. Not every foreign degree qualifies.",
-    );
-  }
-  if (id === "student" && (!a.studyOffer || a.studyOffer !== "yes" || a.studySponsor !== "yes")) {
-    return warning(
-      "Обычно требуется зачисление в учебное заведение, признанное спонсором IND, и подтверждение необходимых средств.",
-      "Admission to an IND-recognised educational sponsor and evidence of sufficient funds are generally required.",
-    );
-  }
-  if (id === "family") {
-    return warning(
-      "Условия зависят от статуса спонсора, характера отношений, дохода и применимых правил. Проверьте требования именно для вашей ситуации.",
-      "Requirements depend on the sponsor's status, relationship, income and applicable rules. Check the requirements for your situation.",
-    );
-  }
-  if (id === "startup") {
-    return warning(
-      "Стартап и самозанятость — разные маршруты с разными критериями. Инновационность, фасилитатор или экономическая ценность могут иметь значение.",
-      "Startup and self-employment are different routes with different criteria. Innovation, a facilitator or economic value may matter.",
-    );
-  }
-  if (id === "visitor") {
-    return warning(
-      "Необходимость шенгенской визы зависит от гражданства. Краткосрочное пребывание обычно ограничено 90 днями в соответствующем 180-дневном периоде.",
-      "Whether you need a Schengen visa depends on nationality. Short stays are generally limited to 90 days in the relevant 180-day period.",
-    );
-  }
-  if (id === "settlement") {
-    return warning(
-      "Постоянное проживание не предоставляется автоматически. Проверьте необходимый период законного проживания, интеграцию и требования к доходу.",
-      "Permanent residence is not automatic. Check the required lawful residence period, integration and income requirements.",
-    );
-  }
-  if (id === "protection") {
-    return warning(
-      "Этот инструмент не оценивает право на убежище и не заменяет юридическую консультацию. Обратитесь к IND или квалифицированной организации.",
-      "This tool does not assess asylum eligibility or replace legal advice. Contact the IND or a qualified organisation.",
-    );
+function getRouteWarning(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): string | null {
+  const evaluation = evaluateNlRoute(id, a, isEnglish);
+  if (evaluation.blockers.length > 0) return evaluation.blockers[0];
+  if (evaluation.missing.length > 0 && evaluation.status !== "strong") {
+    return evaluation.missing[0];
   }
   return null;
 }
@@ -907,4 +1126,5 @@ export const nlQuizConfig: CountryQuizConfig = {
   },
   getRouteScore,
   getRouteWarning,
+  evaluateRoute: evaluateNlRoute,
 };
