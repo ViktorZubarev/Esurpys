@@ -97,6 +97,10 @@ export function mapWorldToCountryAnswers(
       else if (world.age === "30-35") mapped.age = "30to35";
       else if (world.age === "36-44") mapped.age = "36to44";
       else mapped.age = world.age;
+    } else if (countryId === "au") {
+      if (world.age === "18-29") mapped.age = "18-25";
+      else if (world.age === "30-35") mapped.age = "31-35";
+      else mapped.age = world.age;
     } else {
       mapped.age = world.age;
     }
@@ -124,6 +128,10 @@ export function mapWorldToCountryAnswers(
     } else if (countryId === "ca") {
       if (world.language === "advanced") mapped.english = "fluent";
       else if (world.language === "none") mapped.english = "basic";
+      else mapped.english = world.language;
+    } else if (countryId === "au") {
+      if (world.language === "advanced") mapped.english = "superior";
+      else if (world.language === "intermediate") mapped.english = "competent";
       else mapped.english = world.language;
     } else {
       mapped.english = world.language;
@@ -158,7 +166,7 @@ export function mapWorldToCountryAnswers(
   }
 
   if (world.occupation) {
-    if (countryId === "uk") {
+    if (countryId === "uk" || countryId === "au") {
       if (world.occupation === "arts") mapped.occupation = "creative";
       else if (world.occupation === "business") mapped.occupation = "finance";
       else if (world.occupation === "engineering") mapped.occupation = "it";
@@ -178,13 +186,16 @@ export function mapWorldToCountryAnswers(
       } else {
         mapped.talent = world.talent;
       }
+    } else if (countryId === "au") {
+      if (world.talent === "strong") mapped.talent = "international";
+      else mapped.talent = world.talent;
     } else {
       mapped.talent = world.talent;
     }
   }
 
   if (
-    (countryId === "us" || countryId === "uk") &&
+    (countryId === "us" || countryId === "uk" || countryId === "au") &&
     world.talent &&
     ["international", "strong", "research"].includes(world.talent) &&
     world.job !== "offer" &&
@@ -199,6 +210,11 @@ export function mapWorldToCountryAnswers(
       else if (world.experience === "under2") mapped.workExperience = "under1";
       else if (world.experience === "2-5") mapped.workExperience = "1to2";
       else if (world.experience === "5plus") mapped.workExperience = "3plus";
+    } else if (countryId === "au") {
+      if (world.experience === "none") mapped.workExperience = "none";
+      else if (world.experience === "under2") mapped.workExperience = "under1";
+      else if (world.experience === "2-5") mapped.workExperience = "3-5";
+      else if (world.experience === "5plus") mapped.workExperience = "5plus";
     } else if (world.experience === "none" || world.experience === "under2") {
       mapped.workExperience =
         world.experience === "none"
@@ -217,9 +233,16 @@ export function mapWorldToCountryAnswers(
 
   if (world.immigrationHistory) {
     if (world.immigrationHistory === "criminal") {
-      mapped.immigrationHistory = countryId === "de" ? "violation" : "other";
+      mapped.immigrationHistory =
+        countryId === "de"
+          ? "violation"
+          : countryId === "au"
+          ? "cancellation"
+          : "other";
     } else if (world.immigrationHistory === "violation" && countryId === "ca") {
       mapped.immigrationHistory = "other";
+    } else if (world.immigrationHistory === "violation" && countryId === "au") {
+      mapped.immigrationHistory = "cancellation";
     } else if (world.immigrationHistory === "none" && countryId === "de") {
       mapped.immigrationHistory = "no";
     } else if (world.immigrationHistory !== "prefer_not") {
@@ -269,7 +292,7 @@ export function extractWorldAnswersFromNote(note: string): WorldProfileAnswers {
   }
 
   if (
-    /o-?1|eb-?1|niw|global\s*talent|глобал\s*талант|международн.*наград|миллион.*пользовател|forbes|techcrunch|y combinator|международн.*признан/.test(
+    /o-?1|eb-?1|niw|global\s*talent|глобал\s*талант|national\s*innovation|международн.*наград|миллион.*пользовател|forbes|techcrunch|y combinator|международн.*признан/.test(
       text
     )
   ) {

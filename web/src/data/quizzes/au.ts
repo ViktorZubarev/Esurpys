@@ -4,6 +4,8 @@ import type {
   QuizOption,
   QuizQuestion,
   QuizRoute,
+  RouteEvaluation,
+  RouteStatus,
 } from "@/lib/country-quiz-types";
 
 const opt = (value: string, label: string, en: string): QuizOption => ({
@@ -993,420 +995,522 @@ const tEn = {
   footer: "Back to World Navigator",
 };
 
-function getRouteScore(id: string, a: Answers): number {
-  const goal = a.goal;
+const AU_EVISITOR_651 = new Set(["gb", "de", "fr", "ie"]);
+const AU_ETA_601 = new Set(["us", "ca", "jp", "kr"]);
+const AU_417_35 = new Set(["gb", "ie", "ca", "fr"]);
+const AU_417_30 = new Set(["de", "jp", "kr"]);
+const AU_462_30 = new Set(["us", "cn", "br", "in"]);
+
+function hasGoodAuEnglish(lvl?: string): boolean {
+  return ["competent", "proficient", "superior", "test", "exempt"].includes(
+    lvl ?? ""
+  );
+}
+
+function hasStrongAuEnglish(lvl?: string): boolean {
+  return ["proficient", "superior", "test", "exempt"].includes(lvl ?? "");
+}
+
+function hasAuDegree(edu?: string): boolean {
+  return ["bachelor", "master", "phd"].includes(edu ?? "");
+}
+
+function hasAuFunds(funds?: string): boolean {
+  return funds === "yes" || funds === "sponsor";
+}
+
+function hasAdverseHistory(a: Answers): boolean {
+  return ["refusal", "overstay", "cancellation"].includes(a.immigrationHistory);
+}
+
+function finalize(
+  score: number,
+  met: string[],
+  missing: string[],
+  blockers: string[]
+): RouteEvaluation {
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  let status: RouteStatus = "conditional";
+  if (blockers.length > 0 || clamped < 35) status = "low";
+  else if (clamped >= 68 && missing.length <= 2) status = "strong";
+  return { score: clamped, status, met, missing, blockers };
+}
+
+function evaluateAuRoute(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): RouteEvaluation {
+  const txt = (ru: string, en: string) => (isEnglish ? en : ru);
+  const met: string[] = [];
+  const missing: string[] = [];
+  const blockers: string[] = [];
   let score = 0;
 
-  const hasJobOffer = a.jobOffer === "yes";
+  const isAu = a.citizenship === "au";
+  const isNz = a.citizenship === "nz" || a.status === "nzSpecial";
+  const over45 = a.age === "45plus";
+  const goodEn = hasGoodAuEnglish(a.english);
+  const strongEn = hasStrongAuEnglish(a.english);
+  const degree = hasAuDegree(a.education);
+  const fundsOk = hasAuFunds(a.funds);
+  const hasSkills = a.skillsAssessment === "yes";
+  const hasOffer = a.jobOffer === "yes";
   const hasSponsor = a.sponsor === "yes";
-  const hasStudyOffer = ["yes", "conditional"].includes(a.studyOffer);
-  const hasCoE = a.coe === "yes";
-  const hasFunds = ["yes", "sponsor"].includes(a.funds);
-  const hasSomeFunds = ["yes", "some", "sponsor"].includes(a.funds);
-  const hasPassport = a.passport === "yes";
-  const hasEnglish = ["competent", "proficient", "superior", "test", "exempt"].includes(a.english);
-  const strongEnglish = ["proficient", "superior", "test", "exempt"].includes(a.english);
-  const experienced = ["1-3", "3-5", "5plus"].includes(a.workExperience);
-  const highlyExperienced = ["3-5", "5plus"].includes(a.workExperience);
-  const hasDegree = ["bachelor", "master", "phd"].includes(a.education);
-  const advancedDegree = ["master", "phd"].includes(a.education);
-  const hasSkillsAssessment = a.skillsAssessment === "yes";
-  const hasNomination = a.stateNomination === "yes";
-  const consideringNomination = ["yes", "applied", "interested"].includes(a.stateNomination);
-  const regionalWilling = ["yes", "maybe"].includes(a.regional);
-  const familyPartner = ["partner", "eligibleNZ"].includes(a.family);
-  const young = ["18-25", "26-30"].includes(a.age);
+  const hasNom = a.stateNomination === "yes";
+  const exp1Plus = ["1-3", "3-5", "5plus"].includes(a.workExperience);
+  const exp3Plus = ["3-5", "5plus"].includes(a.workExperience);
+  const hasPoints65 = ["65-79", "80-94", "95plus"].includes(a.points);
+  const adverse = hasAdverseHistory(a);
+  const exceptional = ["international", "research"].includes(a.talent);
 
-  const eligible462Nationality = ["in", "cn", "ph", "jp", "kr", "gb", "de", "fr", "ie"].includes(
-    a.citizenship,
-  );
-  const eligible417Nationality = ["gb", "de", "fr", "ie", "jp", "kr", "ca", "nz"].includes(
-    a.citizenship,
-  );
+  if (isAu && id !== "protection") {
+    return finalize(
+      100,
+      [txt("Вы уже указали гражданство Австралии.", "You already indicated Australian citizenship.")],
+      [],
+      []
+    );
+  }
+
+  if (a.status === "expired" && id !== "protection") {
+    blockers.push(
+      txt(
+        "Виза истекла или статус неясен — сначала срочно уточните Bridging Visa / статус в Home Affairs.",
+        "Visa expired or status unclear — clarify Bridging Visa / status urgently with Home Affairs."
+      )
+    );
+    score -= 25;
+  }
+
+  if (a.passport === "no" && id !== "protection") {
+    blockers.push(txt("Нужен действующий паспорт.", "A valid passport is required."));
+    score -= 10;
+  }
+
+  if (adverse && id !== "protection" && id !== "nz") {
+    missing.push(
+      txt(
+        "Предыдущие отказы или отмены виз проверяются по характеру и истории (character / PIC 4020).",
+        "Previous refusals or cancellations trigger strict character / history scrutiny."
+      )
+    );
+    score -= 10;
+  }
 
   switch (id) {
+    case "nz": {
+      if (isNz) {
+        return finalize(
+          95,
+          [txt("Гражданство Новой Зеландии даёт право жить и работать в Австралии по SCV 444.", "New Zealand citizenship grants indefinite live & work rights under SCV 444.")],
+          [txt("После 4 лет проживания возможна прямая подача на гражданство Австралии.", "Direct Australian citizenship pathway after 4 years of residence.")],
+          []
+        );
+      }
+      return finalize(
+        0,
+        [],
+        [],
+        [txt("Subclass 444 доступен только гражданам Новой Зеландии.", "Subclass 444 is exclusively for New Zealand citizens.")]
+      );
+    }
+
     case "189": {
-      if (!["work", "settle", "talent"].includes(goal)) return 0;
-      if (["none", "other"].includes(a.occupation)) return 0;
-      score = 15;
-      if (hasSkillsAssessment) score += 20;
-      else if (a.skillsAssessment === "applied") score += 10;
-      else if (a.skillsAssessment === "no") score -= 5;
-      if (["65-79", "80-94"].includes(a.points)) score += 15;
-      if (a.points === "95plus") score += 20;
-      if (a.points === "under65") score -= 15;
-      if (hasDegree) score += 8;
-      if (advancedDegree) score += 4;
-      if (strongEnglish) score += 10;
-      else if (hasEnglish) score += 5;
-      if (experienced) score += 7;
-      if (a.age === "45plus") score -= 25;
-      if (a.age === "36-44") score += 2;
-      if (a.citizenship === "unknown") score -= 2;
-      if (a.status === "expired") score -= 20;
-      if (a.immigrationHistory === "refusal" || a.immigrationHistory === "cancellation") score -= 5;
-      return Math.max(0, Math.min(score, 95));
+      if (over45) {
+        return finalize(
+          8,
+          [],
+          [],
+          [txt("Жёсткий возрастной лимит subclass 189 — строго до 45 лет на момент приглашения.", "Hard age cutoff for subclass 189: must be under 45 at invitation.")]
+        );
+      }
+      if (["settle", "work", "talent"].includes(a.goal)) score += 18;
+      if (["none", "other"].includes(a.occupation)) {
+        missing.push(txt("Нужна профессия из актуального списка MLTSSL для 189.", "Requires an occupation on the eligible 189 skilled list (MLTSSL)."));
+        score -= 22;
+      } else {
+        score += 12;
+        met.push(txt("Сфера профессии потенциально подходит для skilled-списков.", "Occupation field may align with skilled lists."));
+      }
+      if (hasSkills) {
+        score += 22;
+        met.push(txt("Есть положительный Skills Assessment.", "Positive skills assessment obtained."));
+      } else {
+        score -= 14;
+        missing.push(txt("Обязателен положительный Skills Assessment до получения приглашения.", "Positive skills assessment is mandatory prior to invitation."));
+      }
+      if (hasPoints65) {
+        score += 18;
+        met.push(txt("Предварительно есть от 65 баллов (минимум для EOI).", "Estimated score meets the 65-point EOI minimum."));
+      } else if (a.points === "under65") {
+        score -= 18;
+        missing.push(txt("Ниже порога 65 баллов — рассмотрите 190 (+5) или 491 (+15).", "Below the 65-point minimum — consider 190 (+5) or 491 (+15)."));
+      } else {
+        missing.push(txt("Рассчитайте баллы SkillSelect (минимум 65, но для IT/финансов часто нужно 85+).", "Calculate SkillSelect points (min 65; competitive IT/finance draws often need 85+)."));
+      }
+      if (strongEn) {
+        score += 12;
+        met.push(txt("Сильный английский добавляет 10–20 баллов.", "Strong English adds 10–20 points test bonus."));
+      } else if (!goodEn) {
+        score -= 14;
+        missing.push(txt("Минимум — Competent English (IELTS 6.0+ по всем частям).", "Minimum required: Competent English (IELTS 6.0+ in each band)."));
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     case "190": {
-      if (!["work", "settle", "talent"].includes(goal)) return 0;
-      if (["none", "other"].includes(a.occupation)) return 0;
-      score = 18;
-      if (hasNomination) score += 25;
-      else if (consideringNomination) score += 10;
-      if (hasSkillsAssessment) score += 15;
-      else if (a.skillsAssessment === "applied") score += 7;
-      if (["65-79", "80-94"].includes(a.points)) score += 12;
-      if (a.points === "95plus") score += 15;
-      if (a.points === "under65") score -= 12;
-      if (hasDegree) score += 6;
-      if (strongEnglish) score += 8;
-      else if (hasEnglish) score += 4;
-      if (experienced) score += 5;
-      if (a.age === "45plus") score -= 25;
-      if (a.status === "expired") score -= 20;
-      return Math.max(0, Math.min(score, 95));
+      if (over45) {
+        return finalize(
+          8,
+          [],
+          [],
+          [txt("Жёсткий возрастной лимит subclass 190 — до 45 лет.", "Hard age cutoff for subclass 190: under 45 at invitation.")]
+        );
+      }
+      if (["settle", "work", "talent"].includes(a.goal)) score += 18;
+      if (hasNom) {
+        score += 28;
+        met.push(txt("Номинация штата получена (+5 баллов и приглашение).", "State/territory nomination secured (+5 points & invite)."));
+      } else {
+        missing.push(txt("Нужна номинация штата или территории (у каждого штата свои квоты и приоритеты).", "Requires state/territory nomination (each state sets its own criteria & quotas)."));
+      }
+      if (hasSkills) {
+        score += 20;
+        met.push(txt("Положительный Skills Assessment есть.", "Positive skills assessment obtained."));
+      } else {
+        score -= 12;
+        missing.push(txt("Требуется положительный Skills Assessment.", "Requires a positive skills assessment."));
+      }
+      if (hasPoints65) score += 14;
+      if (goodEn) score += 10;
+      else missing.push(txt("Минимум — Competent English (IELTS 6.0+).", "Requires at least Competent English (IELTS 6.0+)."));
+      return finalize(score, met, missing, blockers);
     }
 
     case "491": {
-      if (!["work", "settle"].includes(goal)) return 0;
-      if (["none", "other"].includes(a.occupation)) return 0;
-      score = 20;
-      if (regionalWilling) score += 18;
-      if (hasNomination) score += 20;
-      else if (consideringNomination) score += 10;
-      if (hasSkillsAssessment) score += 15;
-      else if (a.skillsAssessment === "applied") score += 7;
-      if (["65-79", "80-94"].includes(a.points)) score += 10;
-      if (a.points === "95plus") score += 13;
-      if (a.points === "under65") score -= 10;
-      if (experienced) score += 5;
-      if (hasEnglish) score += 5;
-      if (a.age === "45plus") score -= 20;
-      if (a.status === "expired") score -= 20;
-      if (a.regional === "no") score -= 15;
-      return Math.max(0, Math.min(score, 95));
+      if (over45) {
+        return finalize(
+          8,
+          [],
+          [],
+          [txt("Жёсткий возрастной лимит subclass 491 — до 45 лет.", "Hard age cutoff for subclass 491: under 45 at invitation.")]
+        );
+      }
+      if (["settle", "work"].includes(a.goal)) score += 16;
+      if (a.regional === "yes") {
+        score += 22;
+        met.push(txt("Готовность жить в региональной Австралии (+15 баллов с номинацией).", "Willing to live in regional Australia (+15 pts with nomination)."));
+      } else if (a.regional === "no") {
+        score -= 26;
+        blockers.push(txt("491 обязывает жить и работать вне Сиднея, Мельбурна и Брисбена 3+ года.", "491 mandates living/working outside Sydney, Melbourne & Brisbane for 3+ yrs."));
+      }
+      if (hasNom) score += 22;
+      else missing.push(txt("Требуется номинация штата или спонсорство подходящего регионального родственника.", "Requires regional state nomination or eligible regional family sponsorship."));
+      if (hasSkills) score += 16;
+      else missing.push(txt("Нужен положительный Skills Assessment.", "Requires a positive skills assessment."));
+      if (goodEn) score += 10;
+      else missing.push(txt("Минимум — Competent English.", "Minimum Competent English required."));
+      return finalize(score, met, missing, blockers);
     }
 
     case "482": {
-      if (!["work", "settle"].includes(goal)) return 0;
-      if (a.occupation === "none") return 0;
-      score = 12;
-      if (hasJobOffer) score += 25;
-      else if (a.jobOffer === "interview") score += 12;
-      else if (a.jobOffer === "searching") score += 5;
-      if (hasSponsor) score += 25;
-      else if (a.sponsor === "possible") score += 12;
-      else if (a.sponsor === "no") score -= 12;
-      if (experienced) score += 10;
-      if (highlyExperienced) score += 5;
-      if (["75-100", "100plus"].includes(a.salary)) score += 8;
-      if (a.salary === "unknown") score += 2;
-      if (hasEnglish) score += 5;
-      if (a.skillsAssessment === "yes") score += 4;
-      if (a.occupation === "health" || a.occupation === "it" || a.occupation === "trade") {
-        score += 4;
+      if (a.goal === "work") score += 20;
+      else if (a.goal === "settle") score += 14;
+      if (hasOffer && hasSponsor) {
+        score += 36;
+        met.push(txt("Есть оффер и работодатель готов спонсировать.", "Job offer and confirmed sponsor present."));
+      } else if (hasOffer) {
+        score += 18;
+        missing.push(txt("Убедитесь, что работодатель является approved sponsor и готов номинировать роль.", "Confirm the employer is an approved sponsor willing to nominate your role."));
+      } else {
+        score -= 20;
+        missing.push(txt("Skills in Demand (482) невозможна без спонсирующего работодателя.", "Skills in Demand (482) strictly requires a sponsoring Australian employer."));
       }
-      if (a.jobOffer === "no") score -= 15;
-      if (a.status === "expired") score -= 20;
-      return Math.max(0, Math.min(score, 95));
+      if (exp1Plus) {
+        score += 18;
+        met.push(txt("Опыт от 1 года соответствует обновлённому правилу 482 (снижено с 2 лет в декабре 2024).", "1+ year of experience meets the updated 482 rule (reduced from 2 yrs Dec 2024)."));
+      } else {
+        score -= 14;
+        missing.push(txt("Нужен минимум 1 год релевантного опыта работы.", "Requires at least 1 year of relevant work experience."));
+      }
+      if (a.salary === "100plus") {
+        score += 12;
+        met.push(txt("Высокая зарплата повышает шансы на Specialist/Core Skills поток.", "Strong salary supports Core/Specialist Skills thresholds."));
+      } else {
+        missing.push(txt("Проверьте порог зарплаты: Core Skills (~AUD $73k–$76.5k+) или Specialist Skills (~AUD $135k+).", "Verify salary threshold: Core Skills (~AUD $73k–$76.5k+) or Specialist (~AUD $135k+)."));
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     case "186": {
-      if (!["work", "settle"].includes(goal)) return 0;
-      if (a.occupation === "none") return 0;
-      score = 10;
-      if (hasJobOffer) score += 20;
-      if (hasSponsor) score += 25;
-      else if (a.sponsor === "possible") score += 10;
-      if (highlyExperienced) score += 12;
-      else if (experienced) score += 7;
-      if (hasSkillsAssessment) score += 10;
-      if (hasEnglish) score += 5;
-      if (["75-100", "100plus"].includes(a.salary)) score += 5;
-      if (a.age === "45plus") score -= 15;
-      if (a.jobOffer === "no") score -= 15;
-      if (a.status === "expired") score -= 20;
-      return Math.max(0, Math.min(score, 95));
+      if (["settle", "work"].includes(a.goal)) score += 16;
+      if (hasOffer && hasSponsor) {
+        score += 34;
+        met.push(txt("Есть работодатель-спонсор для постоянной визы 186.", "Sponsoring employer present for permanent visa 186."));
+      } else {
+        score -= 22;
+        missing.push(txt("Требуется номинация от австралийского работодателя (Direct Entry или TRT после 2 лет на 482).", "Requires employer nomination (Direct Entry or TRT after 2 yrs on 482)."));
+      }
+      if (exp3Plus) {
+        score += 16;
+        met.push(txt("Есть 3+ года опыта для Direct Entry.", "3+ yrs experience supports Direct Entry."));
+      } else {
+        missing.push(txt("Для Direct Entry обычно нужно 3 года опыта и Skills Assessment (или 2 года на 482 для TRT).", "Direct Entry normally needs 3 yrs experience + skills assessment (or 2 yrs on 482 for TRT)."));
+      }
+      if (over45) {
+        missing.push(txt("После 45 лет для 186 нужны редкие исключения (например, высокий доход / академик).", "Age 45+ requires narrow exemptions (e.g. high-income threshold or academic)."));
+        score -= 18;
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     case "494": {
-      if (!["work", "settle"].includes(goal)) return 0;
-      if (a.occupation === "none") return 0;
-      score = 12;
-      if (hasJobOffer) score += 22;
-      if (hasSponsor) score += 25;
-      else if (a.sponsor === "possible") score += 10;
-      if (regionalWilling) score += 15;
-      if (experienced) score += 8;
-      if (hasEnglish) score += 5;
-      if (hasSkillsAssessment) score += 8;
-      if (["75-100", "100plus"].includes(a.salary)) score += 5;
-      if (a.regional === "no") score -= 20;
-      if (a.jobOffer === "no") score -= 12;
-      if (a.status === "expired") score -= 20;
-      return Math.max(0, Math.min(score, 95));
+      if (over45) {
+        missing.push(txt("После 45 лет требуются исключения.", "Age exemptions required at 45+."));
+        score -= 20;
+      }
+      if (a.regional === "no") {
+        return finalize(
+          10,
+          [],
+          [],
+          [txt("494 доступна только для региональных работодателей вне Сиднея, Мельбурна и Брисбена.", "494 is strictly for regional employers outside Sydney, Melbourne & Brisbane.")]
+        );
+      }
+      if (hasOffer && hasSponsor) score += 32;
+      else missing.push(txt("Нужен региональный работодатель-спонсор.", "Requires a regional sponsoring employer."));
+      if (hasSkills && exp3Plus) score += 26;
+      else missing.push(txt("Обычно требуются Skills Assessment и 3 года опыта.", "Typically requires a skills assessment and 3 years of experience."));
+      if (a.regional === "yes") score += 16;
+      return finalize(score, met, missing, blockers);
     }
 
     case "500": {
-      if (goal !== "study") return 0;
-      score = 15;
-      if (hasStudyOffer) score += 20;
-      if (hasCoE) score += 25;
-      if (hasFunds) score += 15;
-      else if (a.funds === "some") score += 5;
-      if (hasEnglish) score += 5;
-      if (hasPassport) score += 5;
-      if (a.education === "bachelor" || a.education === "master" || a.education === "phd") {
-        score += 3;
+      if (a.goal === "study") score += 28;
+      else if (["18-25", "under18"].includes(a.age) && !degree && !hasOffer) score += 12;
+      if (a.coe === "yes") {
+        score += 32;
+        met.push(txt("Получен Confirmation of Enrolment (CoE).", "Confirmation of Enrolment (CoE) obtained."));
+      } else if (a.studyOffer === "yes" || a.studyOffer === "conditional") {
+        score += 14;
+        missing.push(txt("Нужен официальный CoE от CRICOS-учебного заведения.", "Requires an official CoE from a CRICOS provider."));
+      } else {
+        score -= 10;
+        missing.push(txt("Нужно зачисление в австралийский вуз/колледж и CoE.", "Requires admission and CoE from a CRICOS provider."));
       }
-      if (a.studyOffer === "no") score -= 5;
-      if (a.funds === "no") score -= 15;
-      if (a.passport === "no") score -= 20;
-      if (a.status === "expired") score -= 20;
-      if (a.immigrationHistory === "cancellation") score -= 10;
-      return Math.max(0, Math.min(score, 95));
+      if (fundsOk) {
+        score += 18;
+        met.push(txt("Финансовые доказательства доступны.", "Financial capacity appears available."));
+      } else {
+        score -= 16;
+        missing.push(txt("Требуется подтвердить ~AUD $29,710/год на проживание + оплату 1 года учёбы + OSHC.", "Must show ~AUD $29,710/yr living costs + year-1 tuition + OSHC."));
+      }
+      missing.push(txt("Нужно пройти критерий Genuine Student (GS, заменивший GTE в 2024 году).", "Must satisfy the Genuine Student (GS) requirement (replaced GTE in 2024)."));
+      return finalize(score, met, missing, blockers);
     }
 
     case "485": {
-      if (!["work", "settle", "study"].includes(goal)) return 0;
-      if (a.residence !== "au" && a.status !== "student") return 0;
-      score = 15;
-      if (a.status === "student") score += 25;
-      if (a.education !== "school") score += 12;
-      if (hasDegree) score += 10;
-      if (hasEnglish) score += 5;
-      if (hasPassport) score += 5;
-      if (a.residence === "au") score += 8;
-      if (a.age === "45plus") score -= 20;
-      if (a.status === "expired") score -= 30;
-      return Math.max(0, Math.min(score, 85));
-    }
-
-    case "462": {
-      if (!["work", "visit", "settle"].includes(goal)) return 0;
-      if (!eligible462Nationality) return 0;
-      score = 30;
-      if (young) score += 25;
-      if (a.age === "31-35") score += 8;
-      if (hasPassport) score += 10;
-      if (hasSomeFunds) score += 10;
-      if (hasEnglish) score += 5;
-      if (hasDegree) score += 5;
-      if (a.age === "under18" || a.age === "36-44" || a.age === "45plus") score = 0;
-      if (a.passport === "no") score -= 25;
-      if (a.funds === "no") score -= 10;
-      return Math.max(0, Math.min(score, 85));
+      if (a.status === "student" && a.residence === "au") {
+        if (["36-44", "45plus"].includes(a.age)) {
+          return finalize(
+            18,
+            [txt("Вы учитесь в Австралии.", "You are studying in Australia.")],
+            [txt("С июля 2024 лимит возраста для 485 снижен до 35 лет (исключение: Masters by Research / PhD до 50).", "485 age cap dropped to 35 in July 2024 (exceptions: Research Masters / PhD up to 50).")],
+            []
+          );
+        }
+        score += 62;
+        met.push(txt("Студент в Австралии — целевая группа для 485.", "Australian student — primary target group for 485."));
+        missing.push(txt("Нужно выполнить 2-летнее требование обучения в Австралии и тест английского.", "Must meet the 2-year Australian study requirement and English test."));
+        return finalize(score, met, missing, blockers);
+      }
+      return finalize(
+        5,
+        [],
+        [],
+        [txt("Subclass 485 нельзя получить из-за рубежа — сначала нужно отучиться минимум 2 года в Австралии.", "Subclass 485 cannot be obtained directly from abroad — complete 2+ yrs study in AU first.")]
+      );
     }
 
     case "417": {
-      if (!["work", "visit", "settle"].includes(goal)) return 0;
-      if (!eligible417Nationality) return 0;
-      score = 30;
-      if (young) score += 25;
-      if (a.age === "31-35") score += 8;
-      if (hasPassport) score += 10;
-      if (hasSomeFunds) score += 10;
-      if (a.age === "under18" || a.age === "36-44" || a.age === "45plus") score = 0;
-      if (a.passport === "no") score -= 25;
-      if (a.funds === "no") score -= 10;
-      return Math.max(0, Math.min(score, 85));
+      const is35 = AU_417_35.has(a.citizenship);
+      const is30 = AU_417_30.has(a.citizenship);
+      if (!is35 && !is30) {
+        return finalize(
+          5,
+          [],
+          [],
+          [txt("Гражданство не входит в список стран Working Holiday (417).", "Citizenship is not eligible for Working Holiday (417).")]
+        );
+      }
+      if (["18-25", "26-30"].includes(a.age) || (is35 && a.age === "31-35")) {
+        score += 60;
+        met.push(txt("Гражданство и возраст подходят под 417.", "Citizenship and age match subclass 417 rules."));
+      } else {
+        return finalize(
+          8,
+          [],
+          [],
+          [txt(is35 ? "Превышен возраст 35 лет для 417." : "Превышен возраст 30 лет для 417.", is35 ? "Exceeds age 35 limit for 417." : "Exceeds age 30 limit for 417.")]
+        );
+      }
+      if (fundsOk) score += 16;
+      else missing.push(txt("Обычно нужно подтвердить ~AUD $5,000 + обратный билет.", "Normally requires ~AUD $5,000 funds + onward ticket."));
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "462": {
+      if (!AU_462_30.has(a.citizenship)) {
+        return finalize(
+          5,
+          [],
+          [],
+          [txt("Гражданство не входит в список основных стран Work and Holiday (462). RU/СНГ не участвуют.", "Citizenship is not in the standard Work and Holiday (462) treaty list (RU/CIS excluded).")]
+        );
+      }
+      if (!["18-25", "26-30"].includes(a.age)) {
+        return finalize(
+          8,
+          [],
+          [],
+          [txt("Возраст для 462 — строго от 18 до 30 лет.", "Age limit for 462 is strictly 18–30.")]
+        );
+      }
+      score += 54;
+      met.push(txt("Гражданство и возраст подходят под 462.", "Citizenship and age fit subclass 462."));
+      if (["cn", "in"].includes(a.citizenship)) {
+        missing.push(txt("Для Китая/Индии действует лотерея (ballot) и квоты.", "China/India are subject to capped ballot registration."));
+      }
+      if (fundsOk) score += 16;
+      else missing.push(txt("Требуются ~AUD $5,000 + образование/английский.", "Requires ~AUD $5,000 + education/English criteria."));
+      return finalize(score, met, missing, blockers);
     }
 
     case "partner": {
-      if (!["family", "settle"].includes(goal)) return 0;
-      if (!familyPartner) return 0;
-      score = 30;
-      if (a.relationship === "married") score += 20;
-      if (a.relationship === "de facto") score += 18;
-      if (a.relationship === "new") score += 3;
-      if (hasPassport) score += 5;
-      if (hasSomeFunds) score += 5;
-      if (a.family === "eligibleNZ") score += 5;
-      if (a.immigrationHistory === "refusal" || a.immigrationHistory === "cancellation") score -= 5;
-      if (a.status === "expired") score -= 10;
-      return Math.max(0, Math.min(score, 90));
+      if (a.goal === "family") score += 20;
+      if (a.family === "partner" || a.family === "eligibleNZ") {
+        score += 56;
+        met.push(txt("Есть супруг/партнёр — гражданин, PR или подходящий гражданин NZ.", "Partner is an Australian citizen, PR, or eligible NZ citizen."));
+        if (a.relationship === "married" || a.relationship === "de facto") {
+          score += 18;
+          met.push(txt("Подтверждаемый статус брака или de facto отношений.", "Recognised married or de facto relationship status."));
+        } else {
+          missing.push(txt("Для de facto обычно нужен год совместного проживания (или регистрация отношений в штате).", "De facto normally needs 12 mo cohabitation (or state relationship registration)."));
+        }
+      } else {
+        score -= 35;
+        blockers.push(txt("Partner visa доступна только при наличии партнёра — гражданина/PR Австралии или подходящего гражданина NZ.", "Partner visa requires an Australian citizen/PR or eligible NZ citizen partner."));
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     case "visitor": {
-      if (goal !== "visit") return 0;
-      if (a.visitDuration === "permanent") return 0;
-      score = 35;
-      if (hasPassport) score += 15;
-      if (hasSomeFunds) score += 15;
-      if (a.visitDuration === "short") score += 10;
-      if (a.residence === "outside") score += 5;
-      if (a.family !== "none" && a.family) score += 3;
-      if (a.passport === "no") score -= 25;
-      if (a.funds === "no") score -= 15;
-      if (a.status === "expired") score -= 15;
-      if (a.immigrationHistory === "overstay" || a.immigrationHistory === "cancellation") {
-        score -= 10;
+      if (isNz) {
+        return finalize(
+          95,
+          [txt("Гражданам NZ виза посетителя не нужна (SCV 444 по прилёте).", "NZ citizens receive SCV 444 on arrival without a visitor visa.")],
+          [],
+          []
+        );
       }
-      return Math.max(0, Math.min(score, 85));
+      if (a.goal === "visit") score += 26;
+      if (a.visitDuration === "permanent") {
+        score -= 35;
+        blockers.push(txt("Гостевая виза не даёт права работать или оставаться на ПМЖ.", "Visitor permissions cannot be used for employment or permanent relocation."));
+      } else if (a.visitDuration === "short") {
+        score += 28;
+        met.push(txt("Краткосрочная поездка соответствует визитёрским визам.", "Short stay matches visitor rules."));
+      }
+      if (AU_EVISITOR_651.has(a.citizenship)) {
+        score += 26;
+        met.push(txt("Доступна бесплатная eVisitor (subclass 651).", "Eligible for the free eVisitor (subclass 651)."));
+      } else if (AU_ETA_601.has(a.citizenship)) {
+        score += 24;
+        met.push(txt("Доступна ETA (subclass 601) через приложение.", "Eligible for ETA (subclass 601) via app."));
+      } else {
+        missing.push(txt("Потребуется Visitor visa (subclass 600) заранее (работа запрещена).", "Requires Visitor visa (subclass 600) in advance (no work permitted)."));
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     case "business": {
-      if (goal !== "business") return 0;
-      score = 10;
-      if (a.business === "innovative") score += 25;
-      if (a.business === "existing") score += 20;
-      if (a.business === "capital") score += 20;
-      if (hasFunds) score += 15;
-      if (a.education === "bachelor" || a.education === "master" || a.education === "phd") {
-        score += 5;
-      }
-      if (a.talent === "international" || a.talent === "senior") score += 10;
-      if (a.business === "no") score = 0;
-      if (a.funds === "no") score -= 15;
-      return Math.max(0, Math.min(score, 80));
+      return finalize(
+        18,
+        a.business !== "no"
+          ? [txt("У вас есть предпринимательский или инвестиционный профиль.", "Entrepreneurial or investment profile noted.")]
+          : [],
+        [
+          txt(
+            "В качестве замены проверьте National Innovation visa (858) для инновационных основателей с глобальным признанием.",
+            "Check the National Innovation visa (858) as the replacement route for globally recognised founders."
+          ),
+        ],
+        [
+          txt(
+            "Бизнес-виза BIIP (subclass 188) ЗАКРЫТА для новых заявок с июля 2024 года.",
+            "The Business Innovation & Investment Program (188) is CLOSED to new applicants since July 2024."
+          ),
+        ]
+      );
     }
 
     case "talent": {
-      if (!["talent", "work", "settle"].includes(goal)) return 0;
-      score = 10;
-      if (a.talent === "international") score += 40;
-      if (a.talent === "research") score += 30;
-      if (a.talent === "senior") score += 25;
-      if (a.talent === "potential") score += 8;
-      if (a.education === "phd") score += 10;
-      if (a.workExperience === "5plus") score += 8;
-      if (a.occupation === "science") score += 5;
-      if (a.talent === "no") score = 0;
-      return Math.max(0, Math.min(score, 90));
-    }
-
-    case "nz": {
-      if (a.citizenship !== "nz") return 0;
-      if (!["work", "settle", "family", "visit"].includes(goal)) return 0;
-      score = 60;
-      if (a.status === "nzSpecial") score += 15;
-      if (a.residence === "nz" || a.residence === "au") score += 5;
-      if (hasPassport) score += 5;
-      if (a.passport === "no") score -= 20;
-      return Math.max(0, Math.min(score, 85));
+      if (exceptional) {
+        score += 48;
+        met.push(txt("Высокий профиль достижений/публикаций подходит под National Innovation visa (858).", "Strong achievement/research profile fits National Innovation visa (858)."));
+      } else if (a.talent === "senior") {
+        score += 24;
+        missing.push(txt("Нужны доказательства международного влияния, наград, патентов или крупных проектов.", "Requires evidence of global prominence, awards, patents, or major impact."));
+      } else {
+        score -= 22;
+        missing.push(txt("Обычного диплома и стажа недостаточно — нужен исключительный подтверждённый вклад.", "A standard degree/experience is not enough — exceptional recognised impact is required."));
+      }
+      if (a.goal === "talent") score += 26;
+      else if (exceptional) score += 16;
+      missing.push(txt("Требуются EOI + приглашение и номинатор с национальной репутацией в Австралии (без теста баллов и оффера).", "Requires EOI + invitation and an eligible Australian nominator (no points test or job offer needed)."));
+      return finalize(score, met, missing, blockers);
     }
 
     case "protection": {
-      if (goal !== "protection" && !["yes", "unsure"].includes(a.protection)) return 0;
-      score = a.protection === "yes" ? 70 : 40;
-      if (a.residence === "au") score += 10;
-      if (a.residence === "outside") score -= 10;
-      if (a.protection === "no" && goal !== "protection") return 0;
-      return Math.max(0, Math.min(score, 80));
+      if (a.protection === "yes") {
+        score += 62;
+        met.push(txt("Отмечен риск преследования или опасности.", "Persecution or safety threat indicated."));
+      } else if (a.protection === "unsure" || a.goal === "protection") {
+        score += 20;
+      } else {
+        return finalize(
+          0,
+          [],
+          [],
+          [txt("Защита применима только при реальном преследовании или угрозе безопасности.", "Protection applies only where persecution or serious safety risk exists.")]
+        );
+      }
+      if (a.residence !== "au") {
+        missing.push(txt("Protection visa (866) подаётся только внутри Австралии (гуманитарные офшорные программы отдельны).", "Protection visa (866) is only for onshore applicants (offshore humanitarian visas are separate)."));
+      }
+      return finalize(score, met, missing, blockers);
     }
 
     default:
-      return 0;
+      return finalize(0, [], [], []);
   }
 }
 
-function getRouteWarning(id: string, a: Answers, isEnglish: boolean): string | null {
-  const warning = (ru: string, en: string) => (isEnglish ? en : ru);
+function getRouteScore(id: string, a: Answers): number {
+  return evaluateAuRoute(id, a, false).score;
+}
 
-  if (id === "189") {
-    if (a.age === "45plus") {
-      return warning(
-        "Для многих skilled-виз действует возрастное ограничение на момент приглашения. Проверьте официальные исключения и критерии.",
-        "Many skilled visas have an age limit at the time of invitation. Check the official criteria and any exemptions.",
-      );
-    }
-    if (a.skillsAssessment !== "yes") {
-      return warning(
-        "Для выбранной профессии может требоваться положительная оценка квалификации. Баллы анкеты не заменяют официальную оценку.",
-        "A positive skills assessment may be required for your occupation. Questionnaire scores do not replace an official assessment.",
-      );
-    }
-    if (a.points === "under65") {
-      return warning(
-        "По вашему предварительному ответу результат ниже базового порога 65 баллов. Перепроверьте официальный расчёт и требования.",
-        "Your estimated score is below the basic 65-point threshold. Recheck the official calculation and requirements.",
-      );
-    }
-    return warning(
-      "Нужно соответствовать критериям профессии, оценке квалификации и приглашению через SkillSelect. Минимум 65 баллов не гарантирует приглашение.",
-      "You must meet occupation, skills-assessment and SkillSelect invitation criteria. The 65-point minimum does not guarantee an invitation.",
-    );
+function getRouteWarning(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): string | null {
+  const evaluation = evaluateAuRoute(id, a, isEnglish);
+  if (evaluation.blockers.length > 0) return evaluation.blockers[0];
+  if (evaluation.missing.length > 0 && evaluation.status !== "strong") {
+    return evaluation.missing[0];
   }
-  if (id === "190") {
-    return warning(
-      "Для subclass 190 необходима номинация штата или территории. У каждого штата могут быть собственные критерии и приоритеты.",
-      "Subclass 190 requires state or territory nomination. Each state may have its own criteria and priorities.",
-    );
-  }
-  if (id === "491" || id === "494") {
-    return warning(
-      "Региональные маршруты имеют отдельные правила по месту проживания и работы. Проверьте, соответствует ли выбранный регион официальному определению.",
-      "Regional routes have specific residence and work rules. Check whether the intended location meets the official definition.",
-    );
-  }
-  if (id === "482" && (!a.jobOffer || a.jobOffer !== "yes" || a.sponsor !== "yes")) {
-    return warning(
-      "Для Skills in Demand visa нужен подходящий спонсирующий работодатель и номинация должности. Уточните, готов ли работодатель выполнить эти требования.",
-      "A Skills in Demand visa requires an eligible sponsoring employer and position nomination. Confirm the employer can meet these requirements.",
-    );
-  }
-  if (id === "186") {
-    return warning(
-      "Для постоянной employer-sponsored визы нужно соответствовать условиям конкретного потока и требованиям к номинации работодателя.",
-      "A permanent employer-sponsored visa requires meeting the relevant stream and employer nomination requirements.",
-    );
-  }
-  if (id === "500" && a.coe !== "yes") {
-    return warning(
-      "Обычно для Student visa нужен Confirmation of Enrolment (CoE). Также проверьте Genuine Student, финансовые требования и OSHC.",
-      "A Confirmation of Enrolment (CoE) is generally required for a Student visa. Also check Genuine Student, financial and OSHC requirements.",
-    );
-  }
-  if (id === "485") {
-    return warning(
-      "Temporary Graduate visa доступна не всем выпускникам. Проверьте текущие требования к возрасту, квалификации, срокам и выбранному потоку.",
-      "The Temporary Graduate visa is not available to every graduate. Check current age, qualification, timing and stream requirements.",
-    );
-  }
-  if (id === "462" || id === "417") {
-    return warning(
-      "Право на Work and Holiday зависит от гражданства, возраста и дополнительных условий. Проверьте официальный список стран именно для этого подкласса.",
-      "Work and Holiday eligibility depends on nationality, age and additional conditions. Check the official country list for this specific subclass.",
-    );
-  }
-  if (id === "partner") {
-    return warning(
-      "Нужно подтвердить, что спонсор соответствует требованиям, а отношения являются подлинными и отвечают критериям партнёрской визы.",
-      "You must show that the sponsor is eligible and the relationship is genuine and meets partner visa criteria.",
-    );
-  }
-  if (id === "visitor") {
-    return warning(
-      "Тип разрешения для визита зависит от гражданства и цели поездки. Visitor visa обычно не даёт права работать в Австралии.",
-      "The visitor permission you need depends on nationality and travel purpose. A Visitor visa generally does not allow work in Australia.",
-    );
-  }
-  if (id === "business") {
-    return warning(
-      "Австралийские бизнес- и инвестиционные программы менялись. Проверьте, открыт ли подходящий маршрут для новых заявителей и какие правила действуют сейчас.",
-      "Australian business and investment programs have changed. Check whether a suitable route is open to new applicants and what rules currently apply.",
-    );
-  }
-  if (id === "talent") {
-    return warning(
-      "National Innovation visa — специализированный маршрут с высокими критериями достижений и приоритетов. Обычного диплома или стажа недостаточно.",
-      "The National Innovation visa is a specialised route with high achievement and priority criteria. A degree or work experience alone is not enough.",
-    );
-  }
-  if (id === "nz") {
-    return warning(
-      "Subclass 444 предназначен для подходящих граждан Новой Зеландии. Проверьте условия въезда, статус и права на официальном сайте.",
-      "Subclass 444 is for eligible New Zealand citizens. Check entry conditions, status and rights on the official website.",
-    );
-  }
-  if (id === "protection") {
-    return warning(
-      "Этот результат не определяет право на защиту. Доступность конкретной визы зависит от местонахождения, обстоятельств и применимых критериев.",
-      "This result does not determine protection eligibility. Availability depends on location, circumstances and applicable criteria.",
-    );
-  }
-
   return null;
 }
 
@@ -1419,6 +1523,7 @@ export const auQuizConfig: CountryQuizConfig = {
   copy: { ru: tRu, en: tEn },
   getRouteScore,
   getRouteWarning,
+  evaluateRoute: evaluateAuRoute,
   officialLinks: {
     noticeUrl: "https://immi.homeaffairs.gov.au/visas/getting-a-visa/visa-listing",
     visit: {
