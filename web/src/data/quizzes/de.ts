@@ -833,172 +833,821 @@ const tEn = {
   footer: "Back to the world navigator",
 };
 
-function getRouteScore(id: string, a: Answers): number {
-  let score = 0;
-  const euCitizen = a.citizenship === "eu";
+const DE_EU_CITIZENSHIPS = new Set(["de", "fr", "eu"]);
+const DE_VISA_FREE_CITIZENSHIPS = new Set([
+  "us",
+  "ca",
+  "gb",
+  "au",
+  "nz",
+  "jp",
+  "kr",
+  "br",
+  "mx",
+  "ua",
+  "ge",
+]);
+const DE_PRIVILEGED_41 = new Set(["us", "ca", "gb", "au", "nz", "jp", "kr"]);
 
-  if (euCitizen) {
-    if (["work", "study", "family", "business", "permanent"].includes(id)) score += 42;
-    if (["bluecard", "opportunity", "visitor"].includes(id)) score += 10;
-  } else {
-    if (id === "work" && a.goal === "work") score += 30;
-    if (id === "bluecard" && a.goal === "bluecard") score += 35;
-    if (id === "opportunity" && (a.goal === "jobsearch" || a.jobOffer === "no")) score += 28;
-    if (id === "study" && a.goal === "study") score += 35;
-    if (id === "ausbildung" && a.goal === "ausbildung") score += 35;
-    if (id === "family" && a.goal === "family") score += 35;
-    if (id === "business" && a.goal === "business") score += 35;
-    if (id === "visitor" && a.goal === "visit") score += 35;
-    if (id === "permanent" && a.goal === "permanent") score += 35;
-    if (id === "citizenship" && a.goal === "citizenship") score += 35;
-    if (id === "protection" && a.goal === "protection") score += 40;
-    if (
-      id === "recognition" &&
-      (a.goal === "recognition" || a.recognition === "pending" || a.recognition === "notstarted")
-    ) {
-      score += 25;
-    }
-  }
+const GERMAN_RANK: Record<string, number> = {
+  none: 0,
+  a1: 1,
+  a2: 2,
+  b1: 3,
+  b2: 4,
+  c1: 5,
+};
 
-  if (id === "work") {
-    if (a.jobOffer === "yes") score += 25;
-    if (["vocational", "bachelor", "master", "regulated"].includes(a.education)) score += 14;
-    if (["recognized", "notneeded"].includes(a.recognition)) score += 12;
-    if (["2-5", "5plus"].includes(a.workExperience)) score += 8;
-    if (a.jobOffer === "no") score -= 8;
-  }
+const ENGLISH_RANK: Record<string, number> = {
+  none: 0,
+  basic: 1,
+  b1: 2,
+  b2: 3,
+  c1: 4,
+};
 
-  if (id === "bluecard") {
-    if (["bachelor", "master"].includes(a.education)) score += 20;
-    if (a.jobOffer === "yes") score += 24;
-    if (["recognized", "notneeded"].includes(a.recognition)) score += 8;
-    if (a.profession === "it" && ["2-5", "5plus"].includes(a.workExperience)) score += 5;
-    if (a.jobOffer === "no") score -= 15;
-  }
-
-  if (id === "opportunity") {
-    if (a.jobOffer === "no") score += 18;
-    if (["vocational", "bachelor", "master"].includes(a.education)) score += 14;
-    if (["2-5", "5plus"].includes(a.workExperience)) score += 8;
-    if (["a2", "b1", "b2", "c1"].includes(a.german)) score += 8;
-    if (["b2", "c1"].includes(a.english)) score += 5;
-    if (a.funds === "no") score -= 15;
-  }
-
-  if (id === "study") {
-    if (["yes", "conditional"].includes(a.studyOffer)) score += 25;
-    if (["bachelor", "master"].includes(a.education)) score += 5;
-    if (a.funds === "yes" || a.funds === "sponsor") score += 12;
-    if (a.funds === "no") score -= 12;
-    if (a.studyOffer === "no") score -= 8;
-  }
-
-  if (id === "ausbildung") {
-    if (a.studyOffer === "training") score += 28;
-    if (["a2", "b1", "b2", "c1"].includes(a.german)) score += 8;
-    if (a.age === "under18" || a.age === "18-29" || a.age === "30-34") score += 4;
-    if (a.funds === "yes" || a.funds === "sponsor") score += 5;
-  }
-
-  if (id === "family") {
-    if (["spouse", "child", "parent"].includes(a.family)) score += 25;
-    if (["citizen", "eu", "permanent", "work", "protection"].includes(a.familyStatus)) score += 12;
-    if (a.family === "no") score -= 20;
-  }
-
-  if (id === "business") {
-    if (["business", "freelance", "existing", "considering"].includes(a.business)) score += 25;
-    if (a.funds === "yes" || a.funds === "sponsor") score += 10;
-    if (a.business === "no") score -= 15;
-  }
-
-  if (id === "recognition") {
-    if (a.recognition === "pending") score += 20;
-    if (a.recognition === "notstarted") score += 15;
-    if (a.education === "regulated") score += 20;
-    if (a.profession === "health") score += 10;
-  }
-
-  if (id === "visitor") {
-    if (a.visitDuration === "short") score += 22;
-    if (a.goal === "visit") score += 20;
-    if (a.visitDuration === "long" || a.visitDuration === "permanent") score -= 25;
-  }
-
-  if (id === "permanent") {
-    if (a.status === "permit") score += 10;
-    if (a.residence === "germany") score += 10;
-    if (a.germanyExperience === "current" || a.germanyExperience === "yes") score += 8;
-    if (a.status === "none") score -= 8;
-  }
-
-  if (id === "citizenship") {
-    if (a.status === "permit") score += 8;
-    if (a.residence === "germany") score += 8;
-    if (a.german === "b1" || a.german === "b2" || a.german === "c1") score += 10;
-    if (a.residence === "outside") score -= 20;
-  }
-
-  if (id === "protection") {
-    if (a.protection === "yes") score += 40;
-    if (a.protection === "temporary") score += 20;
-    if (a.protection === "no") score -= 30;
-  }
-
-  if (a.status === "expired" || a.status === "uncertain") score -= 10;
-  if (a.passport === "no") score -= 5;
-
-  return Math.max(0, Math.min(100, score));
+function isEuCitizen(a: Answers): boolean {
+  return DE_EU_CITIZENSHIPS.has(a.citizenship) || a.status === "eu";
 }
 
-function getRouteWarning(id: string, a: Answers, isEnglish: boolean): string | null {
-  const warnings: Record<string, { ru: string; en: string }> = {
-    expired: {
-      ru: "В ваших ответах указан истёкший или неясный статус. Сначала уточните свои права и обязанности в Ausländerbehörde или у квалифицированного юриста.",
-      en: "Your answers indicate an expired or uncertain status. First clarify your rights and obligations with the Ausländerbehörde or a qualified lawyer.",
-    },
-    history: {
-      ru: "Вы указали предыдущий отказ или миграционную проблему. Она может повлиять на заявление; оцените обстоятельства индивидуально.",
-      en: "You indicated a previous refusal or immigration issue. It may affect an application and should be assessed individually.",
-    },
-    funds: {
-      ru: "Подтверждение средств может быть обязательным. Проверьте актуальные требования именно для этого маршрута.",
-      en: "Proof of funds may be mandatory. Check the current requirements for this specific route.",
-    },
-  };
+function hasQualifiedEdu(a: Answers): boolean {
+  return ["vocational", "bachelor", "master", "regulated"].includes(
+    a.education
+  );
+}
+
+function hasUniDegree(a: Answers): boolean {
+  return ["bachelor", "master", "regulated"].includes(a.education);
+}
+
+function hasFundsProof(a: Answers): boolean {
+  return a.funds === "yes" || a.funds === "sponsor";
+}
+
+function hasAdverseHistory(a: Answers): boolean {
+  return ["refusal", "overstay", "violation", "pending", "prefer"].includes(
+    a.immigrationHistory
+  );
+}
+
+function calcChancenkartePoints(a: Answers): {
+  points: number;
+  meetsGate: boolean;
+  directTrack: boolean;
+  breakdown: string[];
+} {
+  const de = GERMAN_RANK[a.german] ?? 0;
+  const en = ENGLISH_RANK[a.english] ?? 0;
+  const qualified = hasQualifiedEdu(a);
+  const directTrack = qualified && a.recognition === "recognized";
+  const meetsGate = qualified && (de >= 1 || en >= 3);
+
+  let points = 0;
+  const breakdown: string[] = [];
+
+  if (a.recognition === "pending") {
+    points += 4;
+    breakdown.push("+4 partial recognition");
+  }
+  if (
+    ["it", "engineering", "health", "craft", "education"].includes(a.profession)
+  ) {
+    points += 1;
+    breakdown.push("+1 shortage field");
+  }
+  if (qualified && a.workExperience === "5plus") {
+    points += 3;
+    breakdown.push("+3 5y+ exp");
+  } else if (qualified && a.workExperience === "2-5") {
+    points += 2;
+    breakdown.push("+2 2-5y exp");
+  }
+  if (de >= 4) {
+    points += 3;
+    breakdown.push("+3 German B2+");
+  } else if (de === 3) {
+    points += 2;
+    breakdown.push("+2 German B1");
+  } else if (de === 2) {
+    points += 1;
+    breakdown.push("+1 German A2");
+  }
+  if (en >= 4) {
+    points += 1;
+    breakdown.push("+1 English C1+");
+  }
+  if (["under18", "18-29", "30-34"].includes(a.age)) {
+    points += 2;
+    breakdown.push("+2 age ≤35");
+  } else if (a.age === "35-44") {
+    points += 1;
+    breakdown.push("+1 age 36–40 (verify exact age)");
+  }
+  if (["yes", "current"].includes(a.germanyExperience)) {
+    points += 1;
+    breakdown.push("+1 prior DE stay");
+  }
+
+  return { points, meetsGate, directTrack, breakdown };
+}
+
+function finalize(
+  score: number,
+  met: string[],
+  missing: string[],
+  blockers: string[]
+): RouteEvaluation {
+  const clamped = Math.max(0, Math.min(100, Math.round(score)));
+  let status: RouteStatus = "conditional";
+  if (blockers.length > 0 || clamped < 35) status = "low";
+  else if (clamped >= 68 && missing.length <= 2) status = "strong";
+  return { score: clamped, status, met, missing, blockers };
+}
+
+function evaluateDeRoute(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): RouteEvaluation {
+  const txt = (ru: string, en: string) => (isEnglish ? en : ru);
+  const met: string[] = [];
+  const missing: string[] = [];
+  const blockers: string[] = [];
+  let score = 0;
+
+  const eu = isEuCitizen(a);
+  const de = GERMAN_RANK[a.german] ?? 0;
+  const en = ENGLISH_RANK[a.english] ?? 0;
+  const qualified = hasQualifiedEdu(a);
+  const degree = hasUniDegree(a);
+  const fundsOk = hasFundsProof(a);
+  const adverse = hasAdverseHistory(a);
+  const visaFree = DE_VISA_FREE_CITIZENSHIPS.has(a.citizenship);
+  const privileged41 = DE_PRIVILEGED_41.has(a.citizenship);
 
   if (a.status === "expired" || a.status === "uncertain") {
-    return warnings.expired[isEnglish ? "en" : "ru"];
-  }
-  if (["refusal", "overstay", "violation", "pending", "prefer"].includes(a.immigrationHistory)) {
-    if (["work", "bluecard", "opportunity", "study", "family", "visitor"].includes(id)) {
-      return warnings.history[isEnglish ? "en" : "ru"];
+    if (id !== "protection") {
+      blockers.push(
+        txt(
+          "Истёкший или неясный статус пребывания — сначала уточните в Ausländerbehörde.",
+          "Expired or uncertain residence status — clarify with the Ausländerbehörde first."
+        )
+      );
+      score -= 22;
     }
   }
-  if (["study", "ausbildung", "opportunity"].includes(id) && a.funds === "no") {
-    return warnings.funds[isEnglish ? "en" : "ru"];
+  if (a.passport === "no" && id !== "protection") {
+    blockers.push(
+      txt(
+        "Нет действующего паспорта — потребуется проездной документ.",
+        "No valid passport — a valid travel document is required."
+      )
+    );
+    score -= 10;
   }
-  if (id === "bluecard" && a.jobOffer !== "yes") {
-    return isEnglish
-      ? "An eligible job offer and the applicable salary threshold are central to the EU Blue Card route."
-      : "Для Голубой карты важны подходящее предложение работы и соблюдение применимого порога заработной платы.";
-  }
-  if (id === "family" && !["spouse", "child", "parent"].includes(a.family)) {
-    return isEnglish
-      ? "Family reunification is generally limited to eligible family relationships. Other relatives are subject to special rules."
-      : "Воссоединение обычно доступно для определённых членов семьи. Для других родственников действуют специальные правила.";
-  }
-  if (id === "visitor" && a.visitDuration === "long") {
-    return isEnglish
-      ? "A short-stay visa is generally not suitable for long-term residence or employment."
-      : "Краткосрочная виза обычно не подходит для длительного проживания или работы.";
-  }
-  if (id === "protection" && a.protection === "unsure") {
-    return isEnglish
-      ? "Protection eligibility requires an individual assessment. Contact an authorised counselling service."
-      : "Право на защиту оценивается индивидуально. Обратитесь в квалифицированную консультационную службу.";
+  if (
+    adverse &&
+    ["work", "bluecard", "opportunity", "study", "ausbildung", "family", "visitor"].includes(id)
+  ) {
+    missing.push(
+      txt(
+        "Предыдущие отказы или нарушения проверяются индивидуально.",
+        "Previous refusals or immigration issues are reviewed individually."
+      )
+    );
+    score -= 10;
   }
 
+  if (eu && ["bluecard", "opportunity", "recognition"].includes(id)) {
+    return finalize(
+      12,
+      [
+        txt(
+          "Гражданство ЕС/ЕЭЗ/Швейцарии даёт право жить и работать в Германии без визы.",
+          "EU/EEA/Swiss citizenship gives you freedom of movement without a visa."
+        ),
+      ],
+      [],
+      [
+        txt(
+          "Эта визовая категория обычно не требуется гражданам ЕС/ЕЭЗ.",
+          "This visa category is generally unnecessary for EU/EEA citizens."
+        ),
+      ]
+    );
+  }
+
+  switch (id) {
+    case "work": {
+      if (eu) {
+        score += 88;
+        met.push(
+          txt(
+            "Гражданство ЕС/ЕЭЗ — разрешение на работу в Германии не требуется.",
+            "EU/EEA citizenship — no German work permit required."
+          )
+        );
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "work") score += 28;
+      else if (a.goal === "bluecard") score += 16;
+
+      if (a.jobOffer === "yes") {
+        score += 28;
+        met.push(
+          txt("Есть предложение работы от работодателя.", "You have a concrete job offer.")
+        );
+      } else if (a.jobOffer === "interview") {
+        score += 10;
+        missing.push(
+          txt("Нужен подписанный трудовой договор (оффер).", "A signed job contract/offer is still needed.")
+        );
+      } else {
+        score -= 14;
+        missing.push(
+          txt(
+            "Требуется конкретное предложение работы в Германии (без оффера рассмотрите Chancenkarte).",
+            "Requires a concrete job offer in Germany (without an offer, check the Opportunity Card)."
+          )
+        );
+      }
+
+      if (qualified) {
+        score += 18;
+        met.push(
+          txt("Есть профессиональная или высшая квалификация.", "You have a vocational or higher qualification.")
+        );
+      } else if (["2-5", "5plus"].includes(a.workExperience)) {
+        score += 8;
+        missing.push(
+          txt(
+            "Без диплома проверьте трек с 2+ годами практического опыта (§19c(2)) и порогом зарплаты.",
+            "Without a formal degree, check the 2+ yr practical experience track (§19c(2)) and salary floor."
+          )
+        );
+      } else {
+        score -= 15;
+        missing.push(
+          txt(
+            "Не хватает признанной квалификации или 2+ лет профильного опыта.",
+            "Missing a recognised qualification or 2+ years of relevant experience."
+          )
+        );
+      }
+
+      if (["recognized", "notneeded"].includes(a.recognition)) {
+        score += 12;
+        met.push(
+          txt("Признание диплома уже есть или не требуется.", "Recognition is complete or not required.")
+        );
+      } else {
+        missing.push(
+          txt(
+            "Нужно проверить признание квалификации (anabin / ZAB / IHK) или разрешение на профессию.",
+            "Verify qualification recognition (anabin / ZAB / IHK) or licensing for regulated roles."
+          )
+        );
+      }
+
+      if (["health", "craft"].includes(a.profession) && de < 3) {
+        missing.push(
+          txt(
+            "Для медицины/ремесла часто требуется немецкий язык от B1–B2.",
+            "Healthcare/trades typically require German B1–B2."
+          )
+        );
+      }
+      if (privileged41) {
+        met.push(
+          txt(
+            "Привилегированное гражданство (§41 AufenthV): подача на ВНЖ возможна внутри Германии.",
+            "Privileged nationality (§41 AufenthV): may apply for the permit inside Germany."
+          )
+        );
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "bluecard": {
+      if (a.goal === "bluecard") score += 30;
+      else if (a.goal === "work") score += 20;
+
+      const itExperienceTrack =
+        !degree &&
+        a.profession === "it" &&
+        ["2-5", "5plus"].includes(a.workExperience);
+
+      if (degree) {
+        score += 24;
+        met.push(
+          txt("Есть высшее образование (подходит под Blue Card).", "Higher education degree fits EU Blue Card rules.")
+        );
+      } else if (itExperienceTrack) {
+        score += 18;
+        met.push(
+          txt(
+            "IT-специалист с опытом — доступен специальный IT-трек без высшего образования.",
+            "IT specialist with experience — eligible for the non-degree IT Blue Card track."
+          )
+        );
+        missing.push(
+          txt(
+            "Нужно документально подтвердить от 3 лет сопоставимого IT-опыта за последние 7 лет.",
+            "Must document 3+ years of comparable IT experience within the last 7 years."
+          )
+        );
+      } else {
+        score -= 18;
+        missing.push(
+          txt(
+            "Обычно требуется высшее образование (исключение: IT с 3+ годами опыта за 7 лет).",
+            "Normally requires a university degree (exception: IT specialists with 3+ yrs experience in 7 yrs)."
+          )
+        );
+      }
+
+      if (a.jobOffer === "yes") {
+        score += 28;
+        met.push(
+          txt("Есть конкретное предложение работы в Германии.", "Concrete German job offer present.")
+        );
+      } else if (a.jobOffer === "interview") {
+        score += 8;
+        missing.push(
+          txt("Для Blue Card нужен подписанный контракт (минимум 6 мес.).", "Requires a signed employment contract (6+ mo).")
+        );
+      } else {
+        score -= 18;
+        missing.push(
+          txt("Нет предложения работы — подача на Blue Card без оффера невозможна.", "No job offer — EU Blue Card cannot be filed without one.")
+        );
+      }
+
+      if (["recognized", "notneeded"].includes(a.recognition)) {
+        score += 10;
+        met.push(
+          txt("Диплом признан/сопоставим (anabin/ZAB).", "Qualification is recognised or comparable.")
+        );
+      } else if (degree) {
+        missing.push(
+          txt("Проверьте статус вуза и диплома в anabin (H+) или через ZAB.", "Check degree comparability in anabin (H+) or via ZAB.")
+        );
+      }
+
+      missing.push(
+        txt(
+          "Зарплата должна достигать актуального порога Blue Card (общий или сниженный для IT/дефицитных профессий).",
+          "Salary must meet the current annual Blue Card threshold (general or reduced shortage/IT/recent-grad rate)."
+        )
+      );
+      if (a.profession === "it" || a.profession === "engineering" || a.profession === "health") {
+        met.push(
+          txt("Профессия может подпадать под сниженный порог зарплаты.", "Occupation may qualify for the lower shortage salary threshold.")
+        );
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "opportunity": {
+      const ck = calcChancenkartePoints(a);
+      if (a.goal === "jobsearch") score += 28;
+      else if (a.jobOffer === "no" && ["work", "bluecard", "unsure"].includes(a.goal)) score += 16;
+
+      if (ck.directTrack) {
+        score += 36;
+        met.push(
+          txt(
+            "Прямой трек Chancenkarte: полное признание квалификации — баллы не нужны.",
+            "Direct Chancenkarte track: fully recognised qualification — no points threshold needed."
+          )
+        );
+      } else if (ck.meetsGate && ck.points >= 6) {
+        score += 34;
+        met.push(
+          txt(
+            `Балльный трек: ~${ck.points} баллов (порог 6): ${ck.breakdown.join(", ")}.`,
+            `Points track: ~${ck.points} pts (6 needed): ${ck.breakdown.join(", ")}.`
+          )
+        );
+      } else if (ck.meetsGate) {
+        score += 12;
+        missing.push(
+          txt(
+            `Сейчас предварительно ~${ck.points} из 6 баллов (${ck.breakdown.join(", ") || "нет баллов"}). Не хватает опыта, языка или частичного признания.`,
+            `Estimated ~${ck.points}/6 points so far (${ck.breakdown.join(", ") || "none"}). Add experience, language, or partial recognition.`
+          )
+        );
+      } else {
+        score -= 18;
+        if (!qualified) {
+          missing.push(
+            txt(
+              "Минимальный порог Chancenkarte: 2+ года профобразования или диплом вуза.",
+              "Minimum gate: 2+ year vocational qualification or university degree."
+            )
+          );
+        }
+        if (de < 1 && en < 3) {
+          missing.push(
+            txt(
+              "Нужен сертификат немецкого не ниже A1 ИЛИ английского не ниже B2.",
+              "Requires certified German A1+ OR English B2+."
+            )
+          );
+        }
+      }
+
+      if (fundsOk) {
+        score += 18;
+        met.push(
+          txt(
+            "Подтверждение средств на проживание доступно.",
+            "Proof of living funds appears available."
+          )
+        );
+      } else {
+        score -= 14;
+        missing.push(
+          txt(
+            "Обязателен блокированный счёт (~€1 091/мес / ~€13 092 в год), поручительство или контракт на подработку.",
+            "Requires a blocked account (~€1,091/mo / ~€13,092/yr), formal sponsorship, or qualifying part-time offer."
+          )
+        );
+      }
+      if (a.jobOffer === "yes") {
+        missing.push(
+          txt(
+            "У вас уже есть оффер — лучше сразу идти по Blue Card или рабочей визе (§18a/§18b).",
+            "You already have an offer — apply directly for EU Blue Card or Skilled Worker instead."
+          )
+        );
+        score -= 12;
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "study": {
+      if (eu) {
+        score += 82;
+        met.push(
+          txt("Гражданство ЕС/ЕЭЗ — учёба без студенческой визы.", "EU/EEA citizenship — study without a student visa.")
+        );
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "study") score += 32;
+      else if (["18-29", "under18"].includes(a.age) && !degree && !a.jobOffer) score += 12;
+
+      if (a.studyOffer === "yes" || a.studyOffer === "conditional") {
+        score += 28;
+        met.push(
+          txt(
+            "Есть зачисление или условное приглашение / Studienkolleg.",
+            "Admission or conditional/Studienkolleg offer present."
+          )
+        );
+      } else {
+        score -= 10;
+        missing.push(
+          txt(
+            "Нужно зачисление в признанный немецкий вуз или Studienkolleg.",
+            "Requires admission to a recognised German university or Studienkolleg."
+          )
+        );
+      }
+
+      if (fundsOk) {
+        score += 18;
+        met.push(txt("Финансовое обеспечение (блокированный счёт / спонсор) возможно.", "Living funds / sponsor appears available."));
+      } else {
+        score -= 14;
+        missing.push(
+          txt(
+            "Обязателен блокированный счёт (~€11 904/год), стипендия или поручительство.",
+            "Mandatory blocked account (~€11,904/yr), scholarship, or formal obligation (Verpflichtungserklärung)."
+          )
+        );
+      }
+
+      if (de >= 4 || en >= 3) {
+        score += 10;
+        met.push(txt("Языковой уровень подходит для программ на немецком или английском.", "Language level suits German- or English-taught programmes."));
+      } else {
+        missing.push(
+          txt("Проверьте язык обучения: обычно нужен немецкий B2/C1 или английский B2/C1.", "Check language requirement: typically German B2/C1 or English B2/C1.")
+        );
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "ausbildung": {
+      if (eu) {
+        score += 72;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — Ausbildung без визы.", "EU/EEA citizenship — Ausbildung without a visa."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "ausbildung") score += 32;
+      else if (["18-29", "under18", "30-34"].includes(a.age) && !degree) score += 14;
+
+      if (a.studyOffer === "training") {
+        score += 30;
+        met.push(txt("Есть подтверждённое место обучения Ausbildung.", "Confirmed Ausbildung training place."));
+      } else {
+        score -= 8;
+        missing.push(
+          txt(
+            "Нужно место обучения от компании/школы (при отсутствии места — отдельная виза для поиска Ausbildung).",
+            "Needs a training contract from a company/school (or check the separate Ausbildung-seeker visa)."
+          )
+        );
+      }
+
+      if (!degree) {
+        met.push(
+          txt(
+            "Диплом вуза НЕ требуется — достаточно школьного аттестата.",
+            "No university degree required — a school-leaving certificate is usually enough."
+          )
+        );
+      }
+
+      if (de >= 3) {
+        score += 16;
+        met.push(txt("Немецкий B1+ соответствует типичным требованиям Ausbildung.", "German B1+ matches typical Ausbildung requirements."));
+      } else if (de === 2) {
+        score += 6;
+        missing.push(txt("Немецкий A2 иногда допустим, но обычно требуют B1.", "German A2 can work in some shortages, though B1 is standard."));
+      } else {
+        score -= 12;
+        missing.push(
+          txt(
+            "Критически важен немецкий язык — обычно нужен уровень B1.",
+            "German language is critical — level B1 is typically required."
+          )
+        );
+      }
+
+      if (fundsOk) {
+        score += 8;
+        met.push(txt("Финансовая подушка есть (дуальный Ausbildung обычно оплачивается).", "Backup funds available (dual Ausbildung is normally paid)."));
+      } else {
+        missing.push(
+          txt(
+            "Проверьте размер стипендии: если ниже прожиточного минимума, потребуется доплата на блокированный счёт.",
+            "Check training pay: if below the living-cost minimum, top-up proof of funds is needed."
+          )
+        );
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "family": {
+      if (eu && ["spouse", "child", "parent"].includes(a.family)) {
+        score += 80;
+        met.push(txt("ЕС/ЕЭЗ: упрощённое право на проживание с семьёй.", "EU/EEA: streamlined family residence rights."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "family") score += 30;
+      if (["spouse", "child", "parent"].includes(a.family)) {
+        score += 26;
+        met.push(txt("Близкое родство соответствует типовым категориям воссоединения.", "Close relationship matches eligible family categories."));
+      } else if (a.family === "other") {
+        score -= 10;
+        missing.push(
+          txt("Другие родственники воссоединяются только в исключительных случаях.", "Other relatives qualify only in exceptional hardship cases.")
+        );
+      } else {
+        score -= 35;
+        blockers.push(
+          txt("Не указан близкий родственник, проживающий в Германии.", "No qualifying close relative in Germany indicated.")
+        );
+      }
+
+      if (["citizen", "eu", "permanent", "work", "protection"].includes(a.familyStatus)) {
+        score += 18;
+        met.push(txt("Статус родственника в Германии допускает воссоединение.", "Sponsor's status in Germany generally permits reunification."));
+      } else if (a.familyStatus === "study") {
+        missing.push(txt("При студенческом ВНЖ действуют строгие лимиты и требования по доходу.", "Strict income and eligibility rules apply when joining a student permit holder."));
+      } else if (["spouse", "child", "parent"].includes(a.family)) {
+        missing.push(txt("Уточните статус проживания родственника в Германии.", "Confirm your relative's residence status in Germany."));
+      }
+
+      if (a.family === "spouse" && de < 1 && !privileged41) {
+        missing.push(
+          txt(
+            "Супругу обычно нужен сертификат немецкого A1 (исключения: супруги владельцев Blue Card, граждан ЕС и ряда стран).",
+            "Spouses typically need German A1 (exemptions: Blue Card/EU spouses and privileged nationalities)."
+          )
+        );
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "business": {
+      if (eu) {
+        score += 82;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — бизнес и фриланс без визы §21.", "EU/EEA citizenship — start a business or freelance without a §21 visa."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "business") score += 30;
+      if (["business", "freelance", "existing"].includes(a.business)) {
+        score += 24;
+        met.push(txt("Есть план бизнеса, действующий бизнес или фриланс-профиль.", "Clear business, existing company, or freelance plan."));
+      } else if (a.business === "considering") {
+        score += 8;
+        missing.push(txt("Сформируйте конкретный бизнес-план или договоры с клиентами.", "Prepare a concrete business plan or German client letters."));
+      } else {
+        score -= 22;
+        missing.push(txt("Нет намерения вести бизнес или фриланс в Германии.", "No stated business or freelancing plan in Germany."));
+      }
+
+      if (fundsOk) {
+        score += 18;
+        met.push(txt("Финансирование проекта/проживания подтверждаемо.", "Project/living financing appears available."));
+      } else {
+        score -= 14;
+        missing.push(txt("Нужно подтверждённое финансирование, капитал или устойчивые контракты.", "Requires secured capital, financing, or viable client contracts."));
+      }
+
+      if (a.business === "freelance") {
+        met.push(txt("Формат Freiberufler (§21(5)) обычно быстрее и проще, чем открытие GmbH.", "Freiberufler (§21(5)) is typically simpler and faster than commercial self-employment."));
+      }
+      if (a.age === "45plus") {
+        missing.push(txt("После 45 лет для §21 обязательно подтверждение пенсионного обеспечения.", "Applicants aged 45+ must prove adequate pension provision for §21."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "recognition": {
+      if (a.goal === "recognition") score += 28;
+      if (a.recognition === "pending") {
+        score += 24;
+        met.push(txt("Процесс признания квалификации уже запущен.", "Qualification recognition process is already underway."));
+      } else if (a.recognition === "notstarted") {
+        score += 14;
+        missing.push(txt("Нужно получить уведомление о частичном признании (Defizitbescheid) или найти работодателя под Recognition Partnership.", "Obtain a deficit notice (Defizitbescheid) or an employer for a Recognition Partnership."));
+      }
+      if (a.education === "regulated" || a.profession === "health") {
+        score += 20;
+        met.push(txt("Регулируемая профессия/медицина — целевой профиль для §16d.", "Regulated/healthcare occupation fits the §16d recognition route."));
+      }
+      if (a.recognition === "recognized" || a.recognition === "notneeded") {
+        score -= 22;
+        missing.push(txt("Если признание уже есть или не нужно, выбирайте Blue Card или рабочую визу.", "If recognition is complete or unnecessary, go directly to Blue Card or Skilled Worker."));
+      }
+      if (!fundsOk && a.jobOffer !== "yes") {
+        missing.push(txt("Для адаптации в Германии нужны средства или контракт с работодателем (Anerkennungspartnerschaft).", "Need living funds or an employer contract (Recognition Partnership)."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "visitor": {
+      if (eu) {
+        score += 80;
+        met.push(txt("Гражданство ЕС/ЕЭЗ — свободный въезд без лимита 90/180.", "EU/EEA citizenship — unrestricted entry without the 90/180 cap."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "visit") score += 32;
+      if (a.visitDuration === "short") {
+        score += 28;
+        met.push(txt("Краткосрочная поездка до 90 дней.", "Short stay up to 90 days."));
+      } else if (a.visitDuration === "long" || a.visitDuration === "permanent") {
+        score -= 30;
+        blockers.push(
+          txt(
+            "Шенгенская виза / безвиз до 90 дней НЕ подходят для работы или длительного переезда.",
+            "Short-stay Schengen/visa-free entry CANNOT be used for employment or long-term relocation."
+          )
+        );
+      }
+
+      if (visaFree) {
+        score += 18;
+        met.push(txt("Безвизовый въезд до 90/180 дней (для UA/GE — биометрический паспорт).", "Visa-free entry up to 90/180 days (biometric passport for UA/GE)."));
+      } else {
+        missing.push(txt("Потребуется краткосрочная шенгенская виза C до поездки.", "Requires a Schengen C visa applied for before travel."));
+      }
+      if (!fundsOk) {
+        missing.push(txt("Нужно подтвердить средства на поездку, бронь и медстраховку (€30 000+).", "Requires proof of trip funds, accommodation, and travel health insurance (€30k+)."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "permanent": {
+      if (eu) {
+        score += 85;
+        met.push(txt("ЕС/ЕЭЗ: право проживания есть сразу; постоянный статус — через 5 лет.", "EU/EEA: immediate residence right; permanent right follows after 5 years."));
+        return finalize(score, met, missing, blockers);
+      }
+      if (a.goal === "permanent") score += 16;
+      if (a.residence === "germany" && a.status === "permit") {
+        score += 38;
+        met.push(txt("Вы уже законно проживаете в Германии по ВНЖ.", "You already hold a valid German residence permit."));
+      } else if (a.residence === "outside" || a.status === "none") {
+        score -= 35;
+        blockers.push(
+          txt(
+            "Постоянный ВНЖ (Niederlassungserlaubnis) нельзя получить сразу из-за рубежа — сначала нужен временный ВНЖ.",
+            "Permanent residence (Niederlassungserlaubnis) cannot be obtained directly from abroad — complete a temporary permit first."
+          )
+        );
+      }
+      if (de >= 3) {
+        score += 16;
+        met.push(txt("Немецкий B1+ соответствует типичному требованию для ПМЖ.", "German B1+ satisfies the standard PR language requirement."));
+      } else {
+        missing.push(txt("Обычно нужен немецкий B1 (для Blue Card возможно A1 через 27 мес. или B1 через 21 мес.).", "Typically requires German B1 (Blue Card allows 27 mo with A1 or 21 mo with B1)."));
+      }
+      missing.push(
+        txt(
+          "Требуется срок проживания и пенсионные взносы (обычно 5 лет; 3 года для специалистов; 21–27 мес. для Blue Card).",
+          "Requires qualifying residence & pension contributions (typically 5 yrs; 3 yrs skilled; 21–27 mo Blue Card)."
+        )
+      );
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "citizenship": {
+      if (a.citizenship === "de") {
+        return finalize(
+          100,
+          [txt("Вы уже указали гражданство Германии.", "You already selected German citizenship.")],
+          [],
+          []
+        );
+      }
+      if (a.goal === "citizenship") score += 14;
+      if (a.residence === "germany" && a.status === "permit") {
+        score += 32;
+        met.push(txt("Вы уже проживаете в Германии по ВНЖ.", "You currently reside in Germany with a valid permit."));
+      } else if (a.residence === "outside" || a.status === "none") {
+        score -= 38;
+        blockers.push(
+          txt(
+            "Натурализация требует законного проживания в Германии (исключение: отдельные программы по происхождению/реституции).",
+            "Naturalisation requires lawful residence in Germany (unless applying via descent/restoration)."
+          )
+        );
+      }
+      if (de >= 3) {
+        score += 18;
+        met.push(txt("Немецкий B1+ закрывает языковое требование для гражданства.", "German B1+ meets the language requirement for citizenship."));
+      } else {
+        missing.push(txt("Требуется сертификат немецкого не ниже B1.", "Requires certified German language at B1 or higher."));
+      }
+      missing.push(
+        txt(
+          "Обычно нужно ~5 лет проживания в Германии (проверьте актуальный закон), тест Einbürgerungstest и финансовая самостоятельность.",
+          "Typically requires ~5 years lawful residence (verify current law), Einbürgerungstest, and financial self-sufficiency."
+        )
+      );
+      return finalize(score, met, missing, blockers);
+    }
+
+    case "protection": {
+      if (a.protection === "yes") {
+        score += 62;
+        met.push(txt("Вы отметили риск преследования или угрозы безопасности.", "You indicated persecution or a safety threat."));
+      } else if (a.protection === "temporary") {
+        score += 46;
+        met.push(txt("Временная защита (§24) оценивается индивидуально.", "Temporary protection (§24) is assessed individually."));
+      } else if (a.protection === "unsure") {
+        score += 16;
+      } else {
+        return finalize(
+          0,
+          [],
+          [],
+          [txt("Защита применима только при реальной угрозе безопасности или преследовании.", "Protection applies only where persecution, war, or serious safety risk exists.")]
+        );
+      }
+      if (a.citizenship === "ua") {
+        met.push(txt("Граждане Украины могут проверить актуальные правила временной защиты §24.", "Ukrainian nationals may check current §24 temporary protection rules."));
+      }
+      if (a.residence === "outside" || a.status === "none") {
+        missing.push(txt("Прошение об убежище в BAMF подаётся физически на территории Германии.", "Asylum applications with BAMF must be submitted physically inside Germany."));
+      }
+      return finalize(score, met, missing, blockers);
+    }
+
+    default:
+      return finalize(0, [], [], []);
+  }
+}
+
+function getRouteScore(id: string, a: Answers): number {
+  return evaluateDeRoute(id, a, false).score;
+}
+
+function getRouteWarning(
+  id: string,
+  a: Answers,
+  isEnglish: boolean
+): string | null {
+  const evaluation = evaluateDeRoute(id, a, isEnglish);
+  if (evaluation.blockers.length > 0) return evaluation.blockers[0];
+  if (evaluation.missing.length > 0 && evaluation.status !== "strong") {
+    return evaluation.missing[0];
+  }
   return null;
 }
 
@@ -1011,6 +1660,7 @@ export const deQuizConfig: CountryQuizConfig = {
   copy: { ru: tRu, en: tEn },
   getRouteScore,
   getRouteWarning,
+  evaluateRoute: evaluateDeRoute,
   officialLinks: {
     noticeUrl: "https://www.make-it-in-germany.com/en/",
     visit: {
@@ -1036,9 +1686,14 @@ export const deQuizConfig: CountryQuizConfig = {
   },
   conditions: {
     hasImmigrationHistory: (answers) =>
-      ["refusal", "overstay", "violation", "pending", "prefer"].includes(answers.immigrationHistory),
-    hasExpiredStatus: (answers) => ["expired", "uncertain"].includes(answers.status),
-    protectionRelevant: (answers) => ["yes", "temporary", "unsure"].includes(answers.protection),
-    visitRelevant: (answers) => answers.goal === "visit" || answers.visitDuration === "short",
+      ["refusal", "overstay", "violation", "pending", "prefer"].includes(
+        answers.immigrationHistory
+      ),
+    hasExpiredStatus: (answers) =>
+      ["expired", "uncertain"].includes(answers.status),
+    protectionRelevant: (answers) =>
+      ["yes", "temporary", "unsure"].includes(answers.protection),
+    visitRelevant: (answers) =>
+      answers.goal === "visit" || answers.visitDuration === "short",
   },
 };
