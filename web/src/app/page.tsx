@@ -4,6 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
+import CountryFlag from "@/components/CountryFlag";
+
+const QUICK_COUNTRIES = [
+  { href: "/us", flagCode: "US", en: "USA", ru: "США" },
+  { href: "/uk", flagCode: "GB", en: "United Kingdom", ru: "Британия" },
+  { href: "/de", flagCode: "DE", en: "Germany", ru: "Германия" },
+  { href: "/ca", flagCode: "CA", en: "Canada", ru: "Канада" },
+  { href: "/au", flagCode: "AU", en: "Australia", ru: "Австралия" },
+  { href: "/nl", flagCode: "NL", en: "Netherlands", ru: "Нидерланды" },
+] as const;
 
 const content = {
   en: {
@@ -181,80 +191,61 @@ export default function HomePage() {
           </div>
 
           <div className="relative mx-auto w-full max-w-lg">
-            <div className="absolute inset-0 rounded-[2rem] bg-cyan-400/10 blur-2xl" />
-            <div className="relative rounded-[2rem] border border-white/15 bg-slate-900/75 p-6 shadow-2xl backdrop-blur-md sm:p-8">
-              <div className="flex items-center justify-between border-b border-white/10 pb-5">
+            <div className="absolute inset-0 rounded-[2rem] bg-cyan-400/15 blur-2xl" />
+            <div className="relative rounded-[2rem] border border-cyan-400/25 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-md sm:p-7">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
-                  <p className="text-sm text-slate-300">
-                    {language === "en" ? "Your next chapter" : "Твоя следующая глава"}
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-400">
+                    {language === "en" ? "Quick start" : "Быстрый старт"}
                   </p>
-                  <h2 className="mt-1 text-xl font-semibold">
+                  <h2 className="mt-1 text-xl font-semibold text-white">
                     {language === "en"
-                      ? "Explore your possibilities"
-                      : "Изучи свои возможности"}
+                      ? "Choose a country to test"
+                      : "Выбери страну для теста"}
                   </h2>
                 </div>
-                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-cyan-400/15 text-2xl text-cyan-300">
+                <Link
+                  href="/navigator"
+                  aria-label={language === "en" ? "Open all tests" : "Открыть все тесты"}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-400/10 text-xl text-cyan-300 transition hover:bg-cyan-400/20"
+                >
                   ↗
-                </span>
+                </Link>
               </div>
 
-              <div className="mt-5 space-y-3">
-                {[
-                  {
-                    number: "01",
-                    title:
-                      language === "en" ? "Tell us about yourself" : "Расскажи о себе",
-                    description:
-                      language === "en"
-                        ? "Your skills, experience and goals"
-                        : "Твои навыки, опыт и цели",
-                  },
-                  {
-                    number: "02",
-                    title:
-                      language === "en"
-                        ? "Explore possible routes"
-                        : "Изучи возможные маршруты",
-                    description:
-                      language === "en"
-                        ? "Countries and immigration categories"
-                        : "Страны и категории иммиграции",
-                  },
-                  {
-                    number: "03",
-                    title:
-                      language === "en"
-                        ? "Plan what comes next"
-                        : "Спланируй следующие шаги",
-                    description:
-                      language === "en"
-                        ? "Questions to answer and documents to prepare"
-                        : "Что уточнить и какие документы подготовить",
-                  },
-                ].map((step) => (
-                  <div
-                    key={step.number}
-                    className="flex items-start gap-4 rounded-2xl border border-white/10 bg-slate-950/70 p-4"
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                {QUICK_COUNTRIES.map((country) => (
+                  <Link
+                    key={country.href}
+                    href={country.href}
+                    className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/75 p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-cyan-400/10"
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-400/15 text-sm font-bold text-cyan-300">
-                      {step.number}
-                    </span>
-                    <div>
-                      <h3 className="font-medium">{step.title}</h3>
-                      <p className="mt-1 text-sm leading-6 text-slate-400">
-                        {step.description}
+                    <CountryFlag
+                      code={country.flagCode}
+                      name={language === "en" ? country.en : country.ru}
+                      className="h-7 w-10 shrink-0 rounded-[4px] ring-1 ring-white/15"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {language === "en" ? country.en : country.ru}
+                      </p>
+                      <p className="text-xs font-medium text-cyan-300 transition group-hover:text-cyan-200">
+                        {language === "en" ? "Start quiz →" : "Пройти тест →"}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
 
               <Link
-                href="/navigator"
-                className="mt-5 flex w-full items-center justify-between rounded-xl border border-cyan-400/25 bg-cyan-400/10 px-4 py-3 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-400/15"
+                href="/world-navigator"
+                className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-4 py-3.5 text-sm font-semibold text-cyan-200 transition hover:border-cyan-400/60 hover:bg-cyan-400/20"
               >
-                {t.navigatorButton}
+                <span>
+                  {language === "en"
+                    ? "Not sure? Compare all countries"
+                    : "Не выбрал? Сравнить все страны"}
+                </span>
                 <span aria-hidden="true">→</span>
               </Link>
             </div>
