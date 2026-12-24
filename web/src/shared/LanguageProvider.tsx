@@ -37,8 +37,12 @@ function subscribeToLanguage(callback: () => void) {
 }
 
 function getLanguageSnapshot(): Language {
-  const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-  return saved === "ru" ? "ru" : "en";
+  try {
+    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    return saved === "ru" ? "ru" : "en";
+  } catch {
+    return "en";
+  }
 }
 
 function getServerLanguageSnapshot(): Language {
@@ -61,7 +65,11 @@ export function LanguageProvider({
   }, [language]);
 
   const setLanguage = useCallback((nextLanguage: Language) => {
-    localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+    try {
+      localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLanguage);
+    } catch {
+      // Ignore storage errors in restricted browser contexts
+    }
     window.dispatchEvent(
       new CustomEvent(LANGUAGE_CHANGE_EVENT, {
         detail: nextLanguage,

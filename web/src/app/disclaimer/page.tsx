@@ -42,7 +42,7 @@ const content = {
     sourcesTitle: "Official government immigration sources",
     sourcesSubtitle:
       "Always cross-check current rules directly on official government websites:",
-    updated: "Last updated: November 2026 · Esurpys Platform",
+    updated: "Last updated: December 2026 · Esurpys Platform",
   },
   ru: {
     badge: "ПРАВОВАЯ ИНФОРМАЦИЯ",
@@ -81,7 +81,7 @@ const content = {
     sourcesTitle: "Официальные государственные источники",
     sourcesSubtitle:
       "Проверяйте актуальные визовые требования напрямую на сайтах миграционных ведомств:",
-    updated: "Обновлено: ноябрь 2026 · Платформа Esurpys",
+    updated: "Обновлено: декабрь 2026 · Платформа Esurpys",
   },
 } as const;
 
