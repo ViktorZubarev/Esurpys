@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
 import VisaAiAdvisor from "@/components/VisaAiAdvisor";
@@ -1087,12 +1087,16 @@ export default function WorldNavigatorPage() {
     .startsWith("ru")
     ? "ru"
     : "en";
+  const isEnglish = lang === "en";
   const t = UI[lang];
 
   const [answers, setAnswers] = useState<Record<string, Answer>>({});
-  const [step, setStep] = useState(0);
+  const [smartMode, setSmartMode] = useState(true);
   const [showAll, setShowAll] = useState(false);
-  const [showResults, setShowResults] = useState(false);
+
+  const aiRef = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const questionsListRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -1104,7 +1108,39 @@ export default function WorldNavigatorPage() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  useEffect(() => {
+    function closeOpenDropdowns(target: EventTarget | null) {
+      const container = questionsListRef.current;
+      if (!container) return;
+      const openDetails =
+        container.querySelectorAll<HTMLDetailsElement>("details[open]");
+      openDetails.forEach((details) => {
+        if (!(target instanceof Node) || !details.contains(target)) {
+          details.open = false;
+        }
+      });
+    }
+
+    function handlePointerDown(event: PointerEvent) {
+      closeOpenDropdowns(event.target);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        closeOpenDropdowns(null);
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
   const visibleQuestions = useMemo(() => {
+    if (!smartMode) return QUESTIONS;
     return QUESTIONS.filter((q) => {
       if (q.id === "study" && answers.goal === "study") return false;
       if (q.id === "duration" && answers.goal === "permanent") return false;
@@ -1116,13 +1152,18 @@ export default function WorldNavigatorPage() {
       }
       return true;
     });
-  }, [answers.goal]);
+  }, [answers.goal, smartMode]);
 
-  const safeStep = Math.min(step, Math.max(0, visibleQuestions.length - 1));
-  const currentQuestion = visibleQuestions[safeStep];
+  const hiddenCount = QUESTIONS.length - visibleQuestions.length;
+
+  const answered = useMemo(
+    () => visibleQuestions.filter((q) => Boolean(answers[q.id])).length,
+    [answers, visibleQuestions]
+  );
+
   const progress =
     visibleQuestions.length > 0
-      ? ((safeStep + 1) / visibleQuestions.length) * 100
+      ? Math.round((answered / visibleQuestions.length) * 100)
       : 0;
 
   const assessments = useMemo(
@@ -1135,17 +1176,16 @@ export default function WorldNavigatorPage() {
 
   const visibleAssessments = showAll ? assessments : assessments.slice(0, 4);
 
-  function chooseAnswer(value: string) {
-    if (!currentQuestion) return;
+  function chooseAnswer(questionId: string, value: string) {
     setAnswers((previous) => {
       const next: Record<string, Answer> = {
         ...previous,
-        [currentQuestion.id]: value,
+        [questionId]: value,
       };
-      if (currentQuestion.id === "goal" && value === "study") {
+      if (questionId === "goal" && value === "study") {
         next.study = "yes";
       }
-      if (currentQuestion.id === "goal" && value === "permanent") {
+      if (questionId === "goal" && value === "permanent") {
         next.duration = "permanent";
       }
       saveWorldProfile(next);
@@ -1153,18 +1193,24 @@ export default function WorldNavigatorPage() {
     });
   }
 
-  function reset() {
+  function resetAnswers() {
     clearWorldProfile();
     setAnswers({});
-    setStep(0);
     setShowAll(false);
-    setShowResults(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function questionLabel(id: string) {
-    const question = QUESTIONS.find((item) => item.id === id);
-    if (!question) return id;
-    return lang === "ru" ? question.labelRu : question.label;
+  function showResultsAndScroll() {
+    window.setTimeout(() => {
+      resultsRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }, 50);
+  }
+
+  function scrollToAi() {
+    aiRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function applyNoteToWorld(note: string) {
@@ -1178,417 +1224,582 @@ export default function WorldNavigatorPage() {
       return next;
     });
     setShowAll(true);
-    setShowResults(true);
+    showResultsAndScroll();
   }
-  
-  const aiAdvisorBlock = (
-    <div className="mx-auto mb-8 max-w-4xl">
-      <VisaAiAdvisor
-        lang={lang}
-        mode="world"
-        countryCode="GLOBAL"
-        countryName="World Comparison"
-        answers={answers}
-        routesSummary={assessments.slice(0, 6).map((item) => ({
-          name: item.country.name,
-          score: item.score,
-          warning: item.citizenshipNote,
-          missing: item.warnings.slice(0, 3),
-        }))}
-        onQuickCalculate={applyNoteToWorld}
-      />
-    </div>
-  );
+
+  function questionLabel(id: string) {
+    const question = QUESTIONS.find((item) => item.id === id);
+    if (!question) return id;
+    return isEnglish ? question.label : question.labelRu;
+  }
+
+  function scoreBadge(score: number) {
+    if (score >= 70) {
+      return {
+        label: isEnglish ? "Strong match" : "Высокий шанс",
+        className: "bg-emerald-400/15 text-emerald-300 border-emerald-400/25",
+      };
+    }
+    if (score >= 45) {
+      return {
+        label: isEnglish ? "Conditional" : "Есть условия",
+        className: "bg-amber-400/15 text-amber-200 border-amber-400/25",
+      };
+    }
+    return {
+      label: isEnglish ? "Needs review" : "Низкий / требует проверки",
+      className: "bg-slate-700/50 text-slate-300 border-slate-600/40",
+    };
+  }
 
   return (
-    <main className="min-h-screen bg-slate-950 text-white">
+    <main className="min-h-screen bg-slate-950 text-slate-100">
       <EsurpysNavigation />
-      <div className="mx-auto max-w-7xl px-4 pb-20 pt-10 sm:px-6 lg:px-8">
-        <header className="mx-auto mb-8 max-w-3xl text-center">
-          <div className="mb-4 inline-flex items-center rounded-full border border-blue-400/20 bg-blue-400/10 px-4 py-2 text-xs font-semibold tracking-[0.18em] text-blue-300">
-            {t.eyebrow}
-          </div>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
-            {showResults ? t.resultsTitle : t.title}
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">
-            {showResults ? t.resultsSubtitle : t.subtitle}
-          </p>
-        </header>
 
-        {/* Бесплатный ИИ-советник сразу виден сверху страницы */}
-        {aiAdvisorBlock}
+      <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
+        <header className="mb-6 rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900/90 to-cyan-950/30 p-6 shadow-2xl shadow-black/20 sm:p-8">
+          <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
+            <div className="max-w-3xl">
+              <div className="mb-4 flex items-center gap-3">
+                <div
+                  className="flex h-12 w-12 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300 ring-1 ring-white/5"
+                  aria-hidden="true"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-7 w-7"
+                  >
+                    <circle cx="12" cy="12" r="10" />
+                    <path d="M2 12h20" />
+                    <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10Z" />
+                  </svg>
+                </div>
+              </div>
 
-        {!showResults && currentQuestion ? (
-          <section className="mx-auto max-w-3xl rounded-3xl border border-slate-800 bg-slate-900/80 p-5 shadow-2xl shadow-black/20 sm:p-8">
-            <div className="mb-7 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-medium text-slate-400">{t.progress}</p>
-                <p className="mt-1 text-lg font-semibold">
-                  {t.question} {safeStep + 1} {t.of} {visibleQuestions.length}
-                </p>
-              </div>
-              <div className="rounded-xl border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-300">
-                {Math.round(progress)}%
-              </div>
+              <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+                {isEnglish
+                  ? "Global Immigration Navigator"
+                  : "Международный иммиграционный навигатор"}
+              </h1>
+
+              <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-300 sm:text-base">
+                {t.subtitle}
+              </p>
             </div>
 
-            <div className="mb-8 h-2 overflow-hidden rounded-full bg-slate-800">
+            <button
+              type="button"
+              onClick={resetAnswers}
+              className="inline-flex shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-cyan-400/40 hover:bg-white/10"
+            >
+              {isEnglish ? "Reset answers" : "Сбросить ответы"}
+            </button>
+          </div>
+
+          <div className="mt-8">
+            <div className="mb-2 flex items-center justify-between gap-3 text-xs text-slate-400">
+              <span>
+                {isEnglish ? "Progress" : "Прогресс"}: {answered} {t.of}{" "}
+                {visibleQuestions.length}{" "}
+                {isEnglish ? "questions" : "вопросов"}
+              </span>
+              <span>{progress}%</span>
+            </div>
+
+            <div
+              className="h-2 overflow-hidden rounded-full bg-slate-800"
+              role="progressbar"
+              aria-valuenow={progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${isEnglish ? "Progress" : "Прогресс"}: ${progress}%`}
+            >
               <div
-                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-cyan-500 to-cyan-300 transition-all duration-300"
                 style={{ width: `${progress}%` }}
               />
             </div>
+          </div>
+        </header>
 
-            <div key={currentQuestion.id}>
-              <p className="mb-2 text-sm font-medium text-blue-300">
-                {t.question} {safeStep + 1}
-              </p>
-              <h2 className="mb-6 text-2xl font-semibold leading-snug sm:text-3xl">
-                {lang === "ru" ? currentQuestion.labelRu : currentQuestion.label}
-              </h2>
+        <div ref={aiRef} className="mb-8 scroll-mt-6">
+          <VisaAiAdvisor
+            lang={lang}
+            mode="world"
+            countryCode="GLOBAL"
+            countryName="World Comparison"
+            answers={answers}
+            routesSummary={assessments.slice(0, 6).map((item) => ({
+              name: item.country.name,
+              score: item.score,
+              warning: item.citizenshipNote,
+              missing: item.warnings.slice(0, 3),
+            }))}
+            onQuickCalculate={applyNoteToWorld}
+          />
+        </div>
 
-              <div className="grid gap-3">
-                {currentQuestion.options.map((option) => {
-                  const selected = answers[currentQuestion.id] === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => chooseAnswer(option.value)}
-                      aria-pressed={selected}
-                      className={`group flex w-full items-center justify-between rounded-2xl border p-4 text-left transition ${
-                        selected
-                          ? "border-blue-400 bg-blue-500/10 ring-1 ring-blue-400/30"
-                          : "border-slate-700 bg-slate-950/40 hover:border-slate-500 hover:bg-slate-800/80"
-                      }`}
-                    >
-                      <span className="pr-3 text-sm font-medium leading-6 text-slate-100 sm:text-base">
-                        {lang === "ru" ? option.labelRu : option.label}
-                      </span>
-                      <span
-                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                          selected
-                            ? "border-blue-400 bg-blue-400"
-                            : "border-slate-600"
-                        }`}
-                      >
-                        {selected && (
-                          <span className="h-2 w-2 rounded-full bg-slate-950" />
-                        )}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="mt-8 flex items-center justify-between gap-3 border-t border-slate-800 pt-6">
-              <button
-                type="button"
-                disabled={safeStep === 0}
-                onClick={() => setStep((previous) => Math.max(0, previous - 1))}
-                className="rounded-xl border border-slate-700 px-5 py-3 text-sm font-semibold text-slate-300 transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                ← {t.back}
-              </button>
-              {safeStep < visibleQuestions.length - 1 ? (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setStep((previous) =>
-                      Math.min(visibleQuestions.length - 1, previous + 1)
-                    )
-                  }
-                  className="rounded-xl bg-blue-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-400"
-                >
-                  {t.next} →
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowResults(true)}
-                  className="rounded-xl bg-blue-500 px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-400"
-                >
-                  {t.results} →
-                </button>
-              )}
-            </div>
-
-            <p className="mt-5 text-xs leading-5 text-slate-500">
-              {t.disclaimer}
-            </p>
-          </section>
-        ) : (
-          <section>
-            <div className="mb-7 grid gap-4 sm:grid-cols-3">
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">{t.countries}</p>
-                <p className="mt-2 text-3xl font-bold">{COUNTRIES.length}</p>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">{t.answered}</p>
-                <p className="mt-2 text-3xl font-bold">
-                  {Object.keys(answers).length}/{visibleQuestions.length}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5">
-                <p className="text-sm text-slate-400">{t.mainGoal}</p>
-                <p className="mt-2 text-xl font-bold">
-                  {answers.goal
-                    ? getOptionLabel("goal", answers.goal, lang)
-                    : t.noAnswers}
-                </p>
-              </div>
-            </div>
-
-            <div className="mb-6 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
-              <h2 className="font-semibold text-amber-200">{t.reviewTitle}</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                {t.reviewText}
-              </p>
-            </div>
-
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_430px]">
+          <section
+            aria-label={isEnglish ? "Your situation" : "Ваша ситуация"}
+            className="min-w-0"
+          >
             <div className="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
               <div>
-                <h2 className="text-2xl font-bold">{t.resultsTitle}</h2>
-                <p className="mt-2 text-sm text-slate-400">{t.matchNote}</p>
+                <h2 className="text-xl font-semibold text-white">
+                  {isEnglish ? "Your situation" : "Ваша ситуация"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  {isEnglish
+                    ? "Choose the answer that best describes your situation."
+                    : "Выберите ответы, которые лучше всего описывают вашу ситуацию."}
+                </p>
               </div>
+
               <button
                 type="button"
-                onClick={reset}
-                className="self-start rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-slate-800 sm:self-auto"
+                onClick={() => setSmartMode((v) => !v)}
+                className="self-start rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-cyan-400/40 sm:self-auto"
               >
-                ↻ {t.restart}
+                {smartMode
+                  ? isEnglish
+                    ? `Smart filter ON (${hiddenCount} irrelevant hidden)`
+                    : `Умный фильтр: скрыто лишних (${hiddenCount})`
+                  : isEnglish
+                  ? "Showing all questions"
+                  : "Показаны все вопросы"}
               </button>
             </div>
 
-            <div className="mb-6">
-              <ShareResultsBar
-                lang={lang}
-                summaryText={`${
-                  lang === "ru"
-                    ? "Мои результаты сравнения стран на Esurpys:"
-                    : "My Esurpys country comparison:"
-                } ${assessments
-                  .slice(0, 3)
-                  .map((a) => `${a.country.flag} ${a.country.name} (${a.score}%)`)
-                  .join(" · ")}`}
-              />
-            </div>
+            <div ref={questionsListRef} className="space-y-4">
+              {visibleQuestions.map((question, index) => {
+                const value = answers[question.id] ?? "";
+                const title = isEnglish ? question.label : question.labelRu;
 
-            <div className="grid gap-5 lg:grid-cols-2">
-              {visibleAssessments.map((assessment, index) => {
-                const {
-                  country,
-                  score,
-                  matched,
-                  concerns,
-                  missing,
-                  citizenshipNote,
-                  highlights,
-                  warnings,
-                } = assessment;
                 return (
-                  <article
-                    key={country.id}
-                    className="overflow-hidden rounded-3xl border border-slate-800 bg-slate-900/80 transition hover:border-slate-700"
+                  <fieldset
+                    key={question.id}
+                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-5 transition hover:border-white/20 sm:p-6"
                   >
-                    <div className="p-5 sm:p-6">
-                      <div className="flex items-start gap-4">
-                        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border border-slate-700 bg-slate-800 text-4xl">
-                          {country.flag}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="text-xl font-bold">{country.name}</h3>
-                            {index === 0 && (
-                              <span className="rounded-full border border-blue-400/20 bg-blue-400/10 px-2.5 py-1 text-xs font-semibold text-blue-300">
-                                {t.best}
-                              </span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-sm text-slate-400">
-                            {lang === "ru" ? country.regionRu : country.region}
-                          </p>
-                          <p className="mt-3 text-sm leading-6 text-slate-300">
-                            {lang === "ru"
-                              ? country.descriptionRu
-                              : country.description}
-                          </p>
-                        </div>
+                    <legend className="sr-only">{title}</legend>
+
+                    <div className="mb-4 flex items-start gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-cyan-400/25 bg-cyan-400/10 text-sm font-semibold text-cyan-300">
+                        {index + 1}
+                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-base font-semibold leading-6 text-white">
+                          {title}
+                        </h3>
                       </div>
 
-                      {citizenshipNote && (
-                        <div className="mt-4 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs leading-5 text-emerald-200">
-                          {citizenshipNote}
-                        </div>
-                      )}
-                      {highlights.length > 0 && (
-                        <div className="mt-3 space-y-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5 text-xs leading-5 text-emerald-200">
-                          {highlights.map((item) => (
-                            <p key={item}>✓ {item}</p>
-                          ))}
-                        </div>
-                      )}
-                      {warnings.length > 0 && (
-                        <div className="mt-3 space-y-1.5 rounded-xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs leading-5 text-amber-200">
-                          {warnings.map((item) => (
-                            <p key={item}>! {item}</p>
-                          ))}
-                        </div>
-                      )}
-
-                      <div className="mt-6 rounded-2xl border border-slate-800 bg-slate-950/60 p-4">
-                        <div className="mb-3 flex items-center justify-between gap-3">
-                          <span className="text-sm font-medium text-slate-300">
-                            {t.match}
-                          </span>
-                          <span className="text-2xl font-bold tabular-nums">
-                            {score}%
-                          </span>
-                        </div>
-                        <div className="h-2.5 overflow-hidden rounded-full bg-slate-800">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-500"
-                            style={{ width: `${score}%` }}
-                          />
-                        </div>
-                        <p className="mt-3 text-xs leading-5 text-slate-500">
-                          {t.matchNote}
-                        </p>
-                      </div>
-
-                      <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                        <div>
-                          <h4 className="mb-3 text-sm font-semibold text-emerald-300">
-                            ✓ {t.matched}
-                          </h4>
-                          {matched.length ? (
-                            <ul className="space-y-2">
-                              {matched.map((id) => (
-                                <li
-                                  key={id}
-                                  className="flex gap-2 text-sm text-slate-300"
-                                >
-                                  <span className="text-emerald-400">•</span>
-                                  {questionLabel(id)}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p className="text-sm leading-6 text-slate-500">
-                              {t.noMatch}
-                            </p>
-                          )}
-                        </div>
-
-                        <div>
-                          <h4 className="mb-3 text-sm font-semibold text-amber-300">
-                            ! {t.concerns}
-                          </h4>
-                          {concerns.length ? (
-                            <ul className="space-y-2">
-                              {concerns.map((id) => (
-                                <li
-                                  key={id}
-                                  className="flex gap-2 text-sm text-slate-300"
-                                >
-                                  <span className="text-amber-400">•</span>
-                                  {questionLabel(id)}
-                                </li>
-                              ))}
-                            </ul>
-                          ) : (
-                            <p className="text-sm leading-6 text-slate-500">
-                              {t.noConcerns}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-
-                      {missing.length > 0 && (
-                        <div className="mt-5">
-                          <h4 className="mb-2 text-sm font-semibold text-slate-400">
-                            {t.missing}
-                          </h4>
-                          <div className="flex flex-wrap gap-2">
-                            {missing.map((id) => (
-                              <span
-                                key={id}
-                                className="rounded-lg border border-slate-700 bg-slate-800/60 px-2.5 py-1.5 text-xs text-slate-400"
-                              >
-                                {questionLabel(id)}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="mt-6 border-t border-slate-800 pt-5">
-                        <h4 className="mb-3 text-sm font-semibold text-slate-200">
-                          {t.pathways}
-                        </h4>
-                        <ul className="space-y-2">
-                          {(lang === "ru"
-                            ? country.pathwaysRu
-                            : country.pathways
-                          ).map((pathway) => (
-                            <li
-                              key={pathway}
-                              className="flex gap-2 text-sm leading-6 text-slate-300"
-                            >
-                              <span className="text-blue-400">↗</span>
-                              <span>{pathway}</span>
-                            </li>
-                          ))}
-                        </ul>
-
-                        <div className="mt-5 flex flex-wrap gap-3">
-                          {country.quizHref && (
-                            <Link
-                              href={country.quizHref}
-                              className="inline-flex items-center gap-2 rounded-xl bg-blue-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-400"
-                            >
-                              {t.deepQuiz} →
-                            </Link>
-                          )}
-                          <a
-                            href={country.website}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-2 rounded-xl border border-blue-400/30 bg-blue-400/5 px-4 py-3 text-sm font-semibold text-blue-300 transition hover:bg-blue-400/10"
-                          >
-                            {t.official} ↗
-                          </a>
-                        </div>
-                      </div>
+                      <span
+                        className={`hidden shrink-0 rounded-full px-2.5 py-1 text-xs sm:inline-flex ${
+                          value
+                            ? "bg-emerald-400/10 text-emerald-300"
+                            : "bg-white/5 text-slate-500"
+                        }`}
+                      >
+                        {value
+                          ? isEnglish
+                            ? "Answered"
+                            : "Заполнено"
+                          : isEnglish
+                          ? "Not answered"
+                          : "Не заполнено"}
+                      </span>
                     </div>
-                  </article>
+
+                    <div className="relative mt-4">
+                      <details className="group">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-sm transition hover:border-cyan-400/40 hover:bg-white/[0.05]">
+                          <span
+                            className={value ? "text-white" : "text-slate-400"}
+                          >
+                            {value
+                              ? getOptionLabel(question.id, value, lang)
+                              : isEnglish
+                              ? "Select an answer"
+                              : "Выберите ответ"}
+                          </span>
+                          <span className="text-slate-400 transition group-open:rotate-180">
+                            ▾
+                          </span>
+                        </summary>
+
+                        <div className="absolute left-0 right-0 top-full z-30 mt-2 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-slate-900 p-2 shadow-2xl">
+                          {question.options.map((option) => {
+                            const selected = value === option.value;
+
+                            return (
+                              <label
+                                key={option.value}
+                                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-3 text-sm transition ${
+                                  selected
+                                    ? "bg-cyan-400/10 text-white"
+                                    : "text-slate-300 hover:bg-white/[0.05]"
+                                }`}
+                              >
+                                <input
+                                  type="radio"
+                                  name={question.id}
+                                  value={option.value}
+                                  checked={selected}
+                                  onChange={(event) => {
+                                    chooseAnswer(question.id, option.value);
+                                    const details =
+                                      event.currentTarget.closest("details");
+                                    if (details) details.open = false;
+                                  }}
+                                  className="h-4 w-4 shrink-0 accent-cyan-400"
+                                />
+                                <span>
+                                  {isEnglish ? option.label : option.labelRu}
+                                </span>
+                                {selected && (
+                                  <span className="ml-auto text-cyan-300">
+                                    ✓
+                                  </span>
+                                )}
+                              </label>
+                            );
+                          })}
+                        </div>
+                      </details>
+                    </div>
+                  </fieldset>
                 );
               })}
             </div>
 
-            <div className="mt-7 flex justify-center">
+            <button
+              type="button"
+              onClick={showResultsAndScroll}
+              className="mt-6 w-full rounded-xl bg-cyan-400 px-5 py-3.5 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:bg-cyan-300"
+            >
+              {t.results}
+            </button>
+          </section>
+
+          <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
+            <div
+              ref={resultsRef}
+              className="scroll-mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-5 sm:p-6"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold text-white">
+                    {isEnglish ? "Possible countries" : "Возможные страны"}
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-slate-400">
+                    {t.matchNote}
+                  </p>
+                </div>
+                <span className="rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm font-semibold text-slate-300">
+                  {assessments.length}
+                </span>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setShowAll((previous) => !previous)}
-                className="rounded-xl border border-slate-700 px-6 py-3 text-sm font-semibold text-slate-200 transition hover:bg-slate-800"
+                onClick={scrollToAi}
+                className="mt-4 w-full rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-4 py-2.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-400/20"
               >
-                {showAll ? t.showLess : t.showAll}
+                {isEnglish
+                  ? "Update AI review with these answers ↑"
+                  : "Обновить разбор в ИИ с учётом этих ответов ↑"}
               </button>
-            </div>
 
-            <div className="mt-8 rounded-2xl border border-amber-500/20 bg-amber-500/5 p-5">
-              <p className="text-sm leading-6 text-slate-300">
-                <span className="font-semibold text-amber-200">
-                  {t.disclaimerLabel}
-                </span>
+              <div className="mt-4">
+                <ShareResultsBar
+                  lang={lang}
+                  compact
+                  summaryText={`${
+                    isEnglish
+                      ? "My Esurpys country comparison:"
+                      : "Мои результаты сравнения стран на Esurpys:"
+                  } ${assessments
+                    .slice(0, 3)
+                    .map((a) => `${a.country.flag} ${a.country.name} (${a.score}%)`)
+                    .join(" · ")}`}
+                />
+              </div>
+
+              <p className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-amber-100/80">
                 {t.disclaimer}
               </p>
+
+              <div className="mt-5 space-y-4">
+                {visibleAssessments.map((assessment, index) => {
+                  const {
+                    country,
+                    score,
+                    matched,
+                    concerns,
+                    missing,
+                    citizenshipNote,
+                    highlights,
+                    warnings,
+                  } = assessment;
+                  const badge = scoreBadge(score);
+
+                  return (
+                    <article
+                      key={country.id}
+                      className="rounded-xl border border-white/10 bg-slate-950/70 p-4 transition hover:border-cyan-400/30"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="mb-2 flex flex-wrap items-center gap-2">
+                            <span className="rounded-md bg-cyan-400/10 px-2 py-1 text-[11px] font-medium text-cyan-300">
+                              {isEnglish ? country.region : country.regionRu}
+                            </span>
+                            <span
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-medium ${badge.className}`}
+                            >
+                              {badge.label}
+                            </span>
+                            {index === 0 && (
+                              <span className="rounded-md bg-emerald-400/10 px-2 py-1 text-[11px] font-medium text-emerald-200">
+                                {t.best}
+                              </span>
+                            )}
+                          </div>
+
+                          <h3 className="flex items-center gap-2 font-semibold leading-6 text-white">
+                            <span aria-hidden="true" className="text-xl">
+                              {country.flag}
+                            </span>
+                            <span>{country.name}</span>
+                          </h3>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <div className="text-xl font-bold tabular-nums text-cyan-300">
+                            {score}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            /100
+                          </div>
+                        </div>
+                      </div>
+
+                      <p className="mt-3 text-sm leading-6 text-slate-400">
+                        {isEnglish
+                          ? country.description
+                          : country.descriptionRu}
+                      </p>
+
+                      {(citizenshipNote ||
+                        highlights.length > 0 ||
+                        warnings.length > 0) && (
+                        <div className="mt-3 space-y-2.5 rounded-lg border border-white/5 bg-white/[0.02] p-3 text-xs">
+                          {citizenshipNote && (
+                            <p className="font-medium text-emerald-200">
+                              ✓ {citizenshipNote}
+                            </p>
+                          )}
+                          {highlights.length > 0 && (
+                            <div className="space-y-1">
+                              {highlights.map((item) => (
+                                <p key={item} className="text-emerald-200/90">
+                                  ✓ {item}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                          {warnings.length > 0 && (
+                            <div className="space-y-1">
+                              {warnings.map((item) => (
+                                <p key={item} className="text-amber-200/90">
+                                  ! {item}
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <details className="group mt-4">
+                        <summary className="cursor-pointer list-none text-sm font-medium text-cyan-300 marker:hidden">
+                          <span className="inline-flex items-center gap-2">
+                            {isEnglish
+                              ? "Details and possible routes"
+                              : "Подробности и варианты виз"}
+                            <span className="text-slate-500 transition group-open:rotate-180">
+                              ▾
+                            </span>
+                          </span>
+                        </summary>
+
+                        <div className="mt-3 space-y-3 text-xs leading-5">
+                          <div>
+                            <p className="font-semibold text-emerald-300">
+                              ✓ {t.matched}
+                            </p>
+                            {matched.length > 0 ? (
+                              <ul className="mt-1 space-y-1 pl-4 text-slate-300">
+                                {matched.map((id) => (
+                                  <li key={id} className="list-disc">
+                                    {questionLabel(id)}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="mt-1 text-slate-500">{t.noMatch}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <p className="font-semibold text-amber-300">
+                              ! {t.concerns}
+                            </p>
+                            {concerns.length > 0 ? (
+                              <ul className="mt-1 space-y-1 pl-4 text-slate-300">
+                                {concerns.map((id) => (
+                                  <li key={id} className="list-disc">
+                                    {questionLabel(id)}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="mt-1 text-slate-500">
+                                {t.noConcerns}
+                              </p>
+                            )}
+                          </div>
+
+                          {missing.length > 0 && (
+                            <div>
+                              <p className="font-semibold text-slate-400">
+                                ○ {t.missing}
+                              </p>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {missing.map((id) => (
+                                  <span
+                                    key={id}
+                                    className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] text-slate-400"
+                                  >
+                                    {questionLabel(id)}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          <div>
+                            <p className="font-semibold uppercase tracking-wider text-slate-400">
+                              {t.pathways}
+                            </p>
+                            <ul className="mt-1.5 space-y-1.5 pl-4 text-sm leading-6 text-slate-300">
+                              {(isEnglish
+                                ? country.pathways
+                                : country.pathwaysRu
+                              ).map((pathway) => (
+                                <li key={pathway} className="list-disc">
+                                  {pathway}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        </div>
+                      </details>
+
+                      <div className="mt-4 flex flex-wrap items-center gap-4">
+                        {country.quizHref && (
+                          <Link
+                            href={country.quizHref}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-cyan-400 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-cyan-300"
+                          >
+                            {t.deepQuiz}
+                            <span aria-hidden="true">→</span>
+                          </Link>
+                        )}
+                        <a
+                          href={country.website}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 text-sm font-medium text-cyan-300 transition hover:text-cyan-200"
+                        >
+                          {t.official}
+                          <span aria-hidden="true">↗</span>
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+
+                {assessments.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAll((current) => !current)}
+                    className="w-full rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06]"
+                  >
+                    {showAll
+                      ? t.showLess
+                      : `${t.showAll} (${assessments.length})`}
+                  </button>
+                )}
+              </div>
             </div>
-          </section>
-        )}
+
+            <div className="mt-4 space-y-4">
+              <section className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.04] p-5">
+                <h3 className="font-semibold text-amber-100">
+                  {t.reviewTitle}
+                </h3>
+                <p className="mt-2 text-sm leading-6 text-slate-300">
+                  {t.reviewText}
+                </p>
+              </section>
+
+              {answered > 0 && (
+                <section className="rounded-2xl border border-white/10 bg-slate-900/70 p-5">
+                  <h3 className="font-semibold text-white">
+                    {isEnglish ? "Your answers" : "Ваши ответы"}
+                  </h3>
+
+                  <div className="mt-4 space-y-3">
+                    {visibleQuestions
+                      .filter((question) => Boolean(answers[question.id]))
+                      .map((question) => (
+                        <div
+                          key={question.id}
+                          className="border-b border-white/[0.06] pb-3 last:border-0 last:pb-0"
+                        >
+                          <p className="text-xs leading-5 text-slate-500">
+                            {isEnglish ? question.label : question.labelRu}
+                          </p>
+                          <p className="mt-1 text-sm leading-5 text-slate-300">
+                            {getOptionLabel(
+                              question.id,
+                              answers[question.id],
+                              lang
+                            )}
+                          </p>
+                        </div>
+                      ))}
+                  </div>
+                </section>
+              )}
+            </div>
+          </aside>
+        </div>
+
+        <div className="mt-10 border-t border-white/10 pt-6">
+          <p className="text-xs leading-6 text-slate-500">
+            <span className="font-semibold text-slate-400">
+              {t.disclaimerLabel}
+            </span>
+            {t.disclaimer}
+          </p>
+        </div>
       </div>
     </main>
   );
