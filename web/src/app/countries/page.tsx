@@ -7,6 +7,15 @@ import CountryFlag from "@/components/CountryFlag";
 import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
 
+const QUIZ_HREF_BY_SLUG: Record<string, string> = {
+  "united-states": "/us",
+  germany: "/de",
+  "united-kingdom": "/uk",
+  canada: "/ca",
+  australia: "/au",
+  netherlands: "/nl",
+};
+
 export default function CountriesPage() {
   const { language } = useLanguage();
   const [search, setSearch] = useState("");
@@ -122,15 +131,30 @@ export default function CountriesPage() {
                   ))}
                 </div>
 
-                <Link
-                  href={`/countries/${country.slug}`}
-                  className="mt-7 inline-flex items-center justify-center rounded-full bg-cyan-400 px-5 py-3 font-semibold text-slate-950 transition hover:bg-cyan-300"
-                >
-                  {language === "en" ? "Explore country" : "Изучить страну"}
-                  <span className="ml-2" aria-hidden="true">
-                    →
-                  </span>
-                </Link>
+                <div className="mt-7 flex flex-col gap-2.5">
+                  {QUIZ_HREF_BY_SLUG[country.slug] && (
+                    <Link
+                      href={QUIZ_HREF_BY_SLUG[country.slug]}
+                      className="inline-flex items-center justify-center rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-300"
+                    >
+                      {language === "en"
+                        ? "Start visa quiz"
+                        : "Пройти визовый тест"}
+                      <span className="ml-2" aria-hidden="true">
+                        →
+                      </span>
+                    </Link>
+                  )}
+                  <Link
+                    href={`/countries/${country.slug}`}
+                    className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-400/40 hover:bg-cyan-400/10 hover:text-cyan-200"
+                  >
+                    {language === "en" ? "Explore country" : "Изучить страну"}
+                    <span className="ml-2" aria-hidden="true">
+                      →
+                    </span>
+                  </Link>
+                </div>
               </article>
             ))}
           </div>

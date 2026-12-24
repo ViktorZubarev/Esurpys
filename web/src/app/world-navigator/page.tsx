@@ -6,6 +6,19 @@ import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
 import VisaAiAdvisor from "@/components/VisaAiAdvisor";
 import ShareResultsBar from "@/components/ShareResultsBar";
+import CountryFlag from "@/components/CountryFlag";
+
+const WORLD_FLAG_CODE: Record<
+  string,
+  "CA" | "DE" | "NL" | "GB" | "AU" | "US"
+> = {
+  canada: "CA",
+  germany: "DE",
+  netherlands: "NL",
+  uk: "GB",
+  australia: "AU",
+  usa: "US",
+};
 import {
   clearWorldProfile,
   extractWorldAnswersFromNote,
@@ -498,75 +511,7 @@ const COUNTRIES: Country[] = [
       duration: ["years", "permanent", "temporary"],
     },
   },
-  {
-    id: "ireland",
-    name: "Ireland",
-    flag: "🇮🇪",
-    region: "Europe",
-    regionRu: "Европа",
-    description: "Critical Skills employment permits, study and family immigration options.",
-    descriptionRu: "Разрешения на работу Critical Skills, учёба и семейная иммиграция.",
-    website: "https://www.irishimmigration.ie/",
-    pathways: [
-      "Critical Skills Employment Permit",
-      "General Employment Permit, if eligible",
-      "Study routes",
-      "Family reunification where permitted",
-    ],
-    pathwaysRu: [
-      "Разрешение Critical Skills Employment Permit",
-      "Общее разрешение на работу при соблюдении требований",
-      "Учебные программы",
-      "Воссоединение семьи в предусмотренных случаях",
-    ],
-    requirements: {
-      goal: ["work", "study", "family", "permanent"],
-      age: ["18-29", "30-35", "36-44", "45plus"],
-      job: ["offer", "skilled"],
-      education: ["vocational", "bachelor", "master", "phd"],
-      language: ["intermediate", "advanced", "native"],
-      funds: ["medium", "high", "sponsor"],
-      study: ["yes", "maybe"],
-      family: ["yes", "partner"],
-      experience: ["2-5", "5plus"],
-      duration: ["years", "permanent"],
-    },
-  },
-  {
-    id: "new-zealand",
-    name: "New Zealand",
-    flag: "🇳🇿",
-    region: "Oceania",
-    regionRu: "Океания",
-    description: "Accredited employer work, Straight to Residence, study and family routes.",
-    descriptionRu: "Рабочие визы через аккредитованного работодателя, Green List, учёба и семья.",
-    website: "https://www.immigration.govt.nz/",
-    pathways: [
-      "Accredited Employer Work Visa (AEWV)",
-      "Skilled Migrant & Green List residence pathways",
-      "Student visas",
-      "Partner and family visas",
-    ],
-    pathwaysRu: [
-      "Рабочая виза AEWV через аккредитованного работодателя",
-      "Программы ВНЖ для специалистов (Skilled Migrant / Green List)",
-      "Студенческие визы",
-      "Визы партнёров и членов семьи",
-    ],
-    requirements: {
-      goal: ["work", "study", "family", "permanent"],
-      age: ["18-29", "30-35", "36-44"],
-      job: ["offer", "skilled"],
-      education: ["vocational", "bachelor", "master", "phd"],
-      language: ["intermediate", "advanced", "native"],
-      funds: ["medium", "high", "sponsor"],
-      study: ["yes", "maybe"],
-      family: ["yes", "partner"],
-      experience: ["2-5", "5plus"],
-      duration: ["years", "permanent"],
-    },
-  },
-];
+  ];
 
 function getGoalWeights(goal?: string): Record<string, number> {
   switch (goal) {
@@ -1572,10 +1517,12 @@ export default function WorldNavigatorPage() {
                             )}
                           </div>
 
-                          <h3 className="flex items-center gap-2 font-semibold leading-6 text-white">
-                            <span aria-hidden="true" className="text-xl">
-                              {country.flag}
-                            </span>
+                          <h3 className="flex items-center gap-2.5 font-semibold leading-6 text-white">
+                            <CountryFlag
+                              code={WORLD_FLAG_CODE[country.id] ?? "US"}
+                              name={country.name}
+                              className="h-5 w-7 shrink-0 rounded-[3px] ring-1 ring-white/15"
+                            />
                             <span>{country.name}</span>
                           </h3>
                         </div>

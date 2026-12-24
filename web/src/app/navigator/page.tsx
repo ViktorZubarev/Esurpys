@@ -11,11 +11,11 @@ const translations = {
     title: "Visa Navigator",
     description:
       "Answer a few questions to discover visa options and destinations that match your goals. Explore international opportunities or choose a specific country.",
-    international: "International",
-    internationalTests: "International Tests",
+    international: "Compare countries",
+    internationalTests: "Compare all countries",
     global: "GLOBAL",
     internationalDescription:
-      "Explore international test options and discover opportunities beyond individual countries.",
+      "Compare 6 destinations side by side to find where your profile fits best before taking a country quiz.",
     chooseCountry: "Choose a country",
     countryDescription:
       "Select a country to open its dedicated test page.",
@@ -26,11 +26,11 @@ const translations = {
     title: "Визовый навигатор",
     description:
       "Ответьте на несколько вопросов, чтобы подобрать подходящие варианты виз и стран. Изучите международные возможности или выберите конкретную страну.",
-    international: "Международные тесты",
-    internationalTests: "Международные тесты",
+    international: "Сравнение стран",
+    internationalTests: "Сравнить все страны",
     global: "МИР",
     internationalDescription:
-      "Изучайте международные тесты и возможности, доступные в разных странах.",
+      "Сравните 6 стран между собой и узнайте, куда проще переехать с вашим профилем, перед детальным тестом.",
     chooseCountry: "Выберите страну",
     countryDescription:
       "Выберите страну, чтобы открыть страницу соответствующего теста.",

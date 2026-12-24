@@ -6,6 +6,15 @@ import CountryFlag from "@/components/CountryFlag";
 import EsurpysNavigation from "@/shared/EsurpysNavigation";
 import { useLanguage } from "@/shared/LanguageProvider";
 
+const QUIZ_HREF_BY_SLUG: Record<string, string> = {
+  "united-states": "/us",
+  germany: "/de",
+  "united-kingdom": "/uk",
+  canada: "/ca",
+  australia: "/au",
+  netherlands: "/nl",
+};
+
 type CountryDetailClientProps = {
   slug: string;
 };
@@ -70,15 +79,29 @@ export default function CountryDetailClient({
           </div>
         </div>
 
-        <div className="mt-8 flex flex-wrap gap-2">
-          {country.categories[language].map((category) => (
-            <span
-              key={category}
-              className="rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300"
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap gap-2">
+            {country.categories[language].map((category) => (
+              <span
+                key={category}
+                className="rounded-full border border-slate-700 px-4 py-2 text-sm text-slate-300"
+              >
+                {category}
+              </span>
+            ))}
+          </div>
+
+          {QUIZ_HREF_BY_SLUG[country.slug] && (
+            <Link
+              href={QUIZ_HREF_BY_SLUG[country.slug]}
+              className="inline-flex items-center gap-2 rounded-xl bg-cyan-400 px-5 py-3 text-sm font-semibold text-slate-950 shadow-lg shadow-cyan-950/30 transition hover:bg-cyan-300"
             >
-              {category}
-            </span>
-          ))}
+              {language === "en"
+                ? `Start ${country.name.en} visa quiz`
+                : `Пройти визовый тест (${country.name.ru})`}
+              <span aria-hidden="true">→</span>
+            </Link>
+          )}
         </div>
 
         <div className="mt-14 space-y-6">
