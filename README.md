@@ -1,207 +1,71 @@
 # Esurpys
 
-### A Visa Navigator for Exploring Countries and Visa Opportunities
+> Bilingual (EN / RU) visa and immigration navigator with rule-based eligibility quizzes, side-by-side country comparison, and an optional AI advisor.
 
-> Discover destinations and explore visa options based on your goals.
+**Live demo:** [esurpys.vercel.app](https://esurpys.vercel.app)
 
----
+## Overview
 
-## About the Project
+**Esurpys** helps users explore legal immigration and visa options across **6 countries**:
 
-**Esurpys** is an independent software project focused on helping people explore international destinations and discover visa options that may match their goals.
+- **United States** (`/us`) — O-1A, EB-1A, EB-2 NIW, H-1B, L-1, E-2, F-1, and more
+- **United Kingdom** (`/uk`) — Skilled Worker, Global Talent, Innovator Founder, Student, Youth Mobility
+- **Germany** (`/de`) — EU Blue Card, Chancenkarte points check, Skilled Worker, Ausbildung, Student
+- **Canada** (`/ca`) — Express Entry (including French-language draws), PNP, Study Permit, PGWP, IEC
+- **Australia** (`/au`) — Subclasses 189, 190, 491, 482, National Innovation (858), 417/462, Student
+- **Netherlands** (`/nl`) — Highly Skilled Migrant (IND sponsor tiers), EU Blue Card, Orientation Year, DAFT, Student
 
-The platform includes a test-based Visa Navigator that guides users through questions and helps them explore relevant visa options and destinations. Users can also explore country-specific and international test sections.
+## Key Features
 
-Esurpys aims to make the initial exploration of international opportunities more accessible through a simple, user-friendly web experience.
+- **Rule-Based Eligibility Quizzes:** All 6 country quizzes and the **World Navigator** (`/world-navigator`) run deterministically in the browser with clear **met (`✓`)**, **missing (`○`)**, and **blocker (`!`)** explanations — no AI required.
+- **Cross-Quiz Profile Sync:** Overlapping answers saved in `localStorage` automatically pre-fill across the World Navigator and individual country quizzes.
+- **Optional AI Visa Advisor:** Powered by Gemini via `/api/ai-advisor` for narrative reviews and 2 short follow-up rounds. If AI is unavailable, all rule-based quizzes and quick calculation continue working normally.
+- **Country Guides & Official Sources:** Structured overviews at `/countries` with direct links to official government immigration portals.
+- **Bilingual UI (EN / RU):** Instant language toggle across the entire app, including metadata and 404 pages.
+- **SEO & Sharing Ready:** Per-page metadata, OpenGraph/Twitter previews, `sitemap.xml`, `robots.txt`, and crisp SVG flags.
 
-**Important:** Esurpys provides informational guidance and is not a substitute for official immigration advice. Visa eligibility and requirements must always be verified through the relevant government or immigration authority.
+## Tech Stack
 
-## Vision and Goals
-
-- Make visa and destination exploration more accessible.
-- Help users identify potentially relevant visa options through a guided test.
-- Provide an intuitive interface for exploring countries and international opportunities.
-- Improve usability, clarity, and reliability based on user feedback.
-- Expand country coverage and platform capabilities as development progresses.
-- Build a transparent and maintainable software project.
-
-## Core Features
-
-- **Visa Navigator:** A test-based experience designed to help users explore visa options based on their answers and goals.
-- **Country Exploration:** Dedicated sections for exploring supported countries.
-- **International Tests:** An area for exploring international options beyond individual country sections.
-- **Multilingual Interface:** English and Russian interface content.
-- **Responsive Web Experience:** A web interface designed for convenient access across supported screen sizes.
-
-Feature availability and coverage may evolve as the project develops.
-
-## Technology Stack
-
-- **Next.js** — web application framework.
-- **React** — user interface library.
-- **TypeScript** — typed application development.
-- **Vercel** — deployment and hosting.
-- **GitHub** — source code and project collaboration.
-
-The web application is located in the `web/` directory.
-
-## Getting Started
-
-### Prerequisites
-
-Make sure you have the following installed:
-
-- Node.js, compatible with the project configuration.
-- npm.
-- Git.
-
-### Installation
-
-Clone the repository:
-
-```bash
-git clone https://github.com/VictorZubarev/Esurpys.git
-cd Esurpys
-```
-
-Navigate to the web application directory:
-
-```bash
-cd web
-```
-
-Install dependencies:
-
-```bash
-npm install
-```
-
-Start the development server:
-
-```bash
-npm run dev
-```
-
-Open the local URL shown in the terminal, usually:
-
-```text
-http://localhost:3000
-```
-
-### Production Build
-
-From the `web/` directory, run:
-
-```bash
-npm run build
-```
-
-To run the production build locally, if supported by the project's scripts:
-
-```bash
-npm run start
-```
+- **Framework:** Next.js 16 (App Router) & React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS v4
+- **Icons:** `country-flag-icons`
+- **AI Integration (optional):** `@google/genai`
 
 ## Project Structure
 
-The repository contains the web application and project-level files.
-
 ```text
 Esurpys/
-├── web/
-│   ├── src/
-│   │   ├── app/          # Application pages and routes
-│   │   ├── components/   # Reusable UI components
-│   │   └── shared/       # Shared navigation and application logic
-│   ├── public/           # Static assets, if present
-│   ├── package.json      # Web application scripts and dependencies
-│   └── ...
-├── docs/                 # Project documentation, if present
-├── README.md
+├── docs/          # Research, roadmap, and technical notes
+├── web/           # Main Next.js application
+│   └── src/
+│       ├── app/        # Pages, layouts, API route, sitemap & robots
+│       ├── components/ # Quiz UI, CountryFlag, AI advisor, share bar
+│       ├── data/       # Country quiz configs & eligibility rules
+│       ├── lib/        # Shared profile mapper & quiz logic
+│       └── shared/     # Navigation, footer, language provider
 ├── CONTRIBUTING.md
 └── SECURITY.md
 ```
 
-The exact contents may change as the project evolves.
+## Local Development
 
-## Deployment
+```bash
+cd web
+npm install
+npm run dev
+```
 
-Esurpys is deployed using Vercel.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-The web application resides in `web/`, which should be configured as the Vercel project's Root Directory when deploying this repository.
+To enable the optional AI Visa Advisor locally, create `web/.env.local`:
 
-For deployments connected to GitHub, pushing changes to the configured branch can trigger an automatic deployment, depending on the Vercel project settings.
+```env
+GEMINI_API_KEY=your_api_key_here
+```
 
-Before deploying, verify that the production build completes successfully.
+Without `GEMINI_API_KEY`, all quizzes, scoring, and country comparisons still work fully client-side.
 
-## Development Roadmap
+## Disclaimer
 
-### Phase 1 — Core Web Experience
-
-- [x] Establish the web application foundation.
-- [x] Implement the initial site navigation and main sections.
-- [x] Develop the test-based Visa Navigator experience.
-- [x] Publish an initial deployment.
-- [ ] Continue testing the user experience.
-
-### Phase 2 — Quality and Documentation
-
-- [ ] Improve usability and accessibility.
-- [ ] Review and refine visa-related content.
-- [ ] Maintain accurate technical documentation.
-- [ ] Improve testing and error handling.
-- [ ] Gather and evaluate user feedback.
-
-### Phase 3 — Growth and Expansion
-
-- [ ] Evaluate demand for additional countries and destinations.
-- [ ] Improve discoverability through search engines.
-- [ ] Explore responsible promotion and community outreach.
-- [ ] Evaluate additional languages and platform capabilities.
-- [ ] Consider mobile applications if justified by user needs.
-
-Roadmap items may change based on development priorities, feasibility, and user feedback.
-
-## Project Documentation
-
-Additional documentation is maintained in the repository as the project develops.
-
-- `CONTRIBUTING.md` — contribution guidelines.
-- `SECURITY.md` — security reporting guidance.
-- `docs/` — supplementary technical and project documentation, where available.
-
-## Contributing
-
-Ideas, constructive feedback, bug reports, and technical suggestions are welcome.
-
-Please review [`CONTRIBUTING.md`](CONTRIBUTING.md) before submitting changes. Use GitHub Issues to report bugs, suggest improvements, or discuss potential features.
-
-## Security
-
-If you discover a potential security vulnerability, please follow the reporting instructions in [`SECURITY.md`](SECURITY.md).
-
-Avoid publishing sensitive information, credentials, or details that could expose users or compromise the application.
-
-## Project Status
-
-**Status:** Active Development
-
-Esurpys is an evolving independent software project. Features, country coverage, documentation, and future plans may change as the application is tested and improved.
-
-Visa information and eligibility can change. Users should verify current requirements with official government and immigration sources before making travel or immigration decisions.
-
-## Authorship and License
-
-Esurpys is developed as an independent software project. The repository's Git history records changes to the codebase over time.
-
-No open-source license is implied unless a license file is explicitly included in the repository. Check the repository's `LICENSE` file, if present, for the applicable terms.
-
-## Contact
-
-For general questions, bug reports, feature suggestions, and project discussions, open an issue in the [Esurpys GitHub repository](https://github.com/ViktorZubarev/Esurpys).
-
----
-
-### Building Esurpys Step by Step
-
-*Our goal is to make exploring international opportunities clearer and more accessible through practical tools, continuous improvement, and user feedback.*
+Esurpys provides general informational guidance only and is **not** legal, immigration, tax, or financial advice. Match scores are simplified profile heuristics and do not represent approval probabilities. Visa requirements, salary thresholds, and policies change frequently — always verify current rules on official government websites.
