@@ -49,7 +49,7 @@ export default function CountryDetailClient({
     <main className="min-h-screen bg-slate-950 text-slate-100">
       <EsurpysNavigation />
 
-      <section className="mx-auto max-w-5xl px-6 py-14">
+      <section className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-14">
         <Link
           href="/countries"
           className="text-sm text-cyan-400 hover:text-cyan-300"
@@ -69,7 +69,7 @@ export default function CountryDetailClient({
               {country.region[language]}
             </p>
 
-            <h1 className="mt-2 text-4xl font-bold sm:text-6xl">
+            <h1 className="mt-1.5 text-lg font-bold sm:text-2xl sm:mt-2 sm:text-6xl">
               {country.name[language]}
             </h1>
 
@@ -108,9 +108,9 @@ export default function CountryDetailClient({
           {country.sections.map((section) => (
             <section
               key={section.title.en}
-              className="rounded-3xl border border-slate-800 bg-slate-900/70 p-7 sm:p-9"
+              className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:rounded-3xl sm:p-9"
             >
-              <h2 className="text-2xl font-bold">
+              <h2 className="text-lg font-bold sm:text-2xl">
                 {section.title[language]}
               </h2>
 

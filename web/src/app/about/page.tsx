@@ -166,17 +166,17 @@ export default function AboutPage() {
         <div className="pointer-events-none absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-cyan-500/[0.08] blur-[120px]" />
         <div className="pointer-events-none absolute -left-40 top-40 h-[400px] w-[400px] rounded-full bg-blue-600/[0.07] blur-[120px]" />
 
-        <div className="relative mx-auto max-w-7xl px-6 py-24 sm:px-8 sm:py-32">
+        <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-32">
           <div className="mb-7 inline-flex items-center gap-3 rounded-full border border-cyan-400/20 bg-cyan-400/[0.07] px-4 py-2 text-xs font-semibold tracking-[0.2em] text-cyan-300">
             <span className="h-2 w-2 rounded-full bg-cyan-400" />
             {t.badge}
           </div>
 
-          <h1 className="max-w-5xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+          <h1 className="max-w-5xl text-3xl font-bold leading-[1.12] tracking-tight sm:text-6xl sm:leading-[1.08] lg:text-7xl">
             {t.title}
           </h1>
 
-          <p className="mt-8 max-w-3xl text-xl leading-9 text-slate-300 sm:text-2xl">
+          <p className="mt-4 max-w-3xl text-sm leading-6 text-slate-300 sm:mt-8 sm:text-2xl sm:leading-9">
             {t.intro}
           </p>
 
@@ -194,13 +194,13 @@ export default function AboutPage() {
       </section>
 
       {/* Mission */}
-      <section className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
         <div className="grid gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
           <div>
             <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
               {t.missionLabel}
             </p>
-            <h2 className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">
+            <h2 className="mt-5 text-2xl font-bold leading-tight sm:text-4xl">
               {t.missionTitle}
             </h2>
           </div>
@@ -214,12 +214,12 @@ export default function AboutPage() {
 
       {/* What is Esurpys */}
       <section className="border-y border-white/10 bg-slate-900/40">
-        <div className="mx-auto grid max-w-7xl gap-12 px-6 py-24 sm:px-8 lg:grid-cols-2 lg:items-center">
+        <div className="mx-auto grid max-w-7xl gap-12 px-4 py-11 sm:px-8 sm:py-24 lg:grid-cols-2 lg:items-center">
           <div>
             <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
               ESURPYS
             </p>
-            <h2 className="mt-5 text-3xl font-bold sm:text-4xl">
+            <h2 className="mt-5 text-2xl font-bold sm:text-4xl">
               {t.whatTitle}
             </h2>
             <p className="mt-7 text-lg leading-9 text-slate-400">
@@ -249,11 +249,11 @@ export default function AboutPage() {
       </section>
 
       {/* Directions */}
-      <section className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
         <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
           {t.directionsLabel}
         </p>
-        <h2 className="mt-5 text-3xl font-bold sm:text-4xl">
+        <h2 className="mt-5 text-2xl font-bold sm:text-4xl">
           {t.directionsTitle}
         </h2>
 
@@ -261,7 +261,7 @@ export default function AboutPage() {
           {directions.map((item, index) => (
             <article
               key={item.title}
-              className="group rounded-3xl border border-white/10 bg-slate-900/70 p-8 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/30 hover:bg-slate-900"
+              className="group rounded-2xl border border-white/10 bg-slate-900/70 p-5 sm:rounded-3xl sm:p-8 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/30 hover:bg-slate-900"
             >
               <div className="flex items-center justify-between">
                 <span className="text-4xl">{item.icon}</span>
@@ -282,11 +282,11 @@ export default function AboutPage() {
 
       {/* Principles */}
       <section className="border-y border-white/10 bg-slate-900/40">
-        <div className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
           <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
             {t.principlesLabel}
           </p>
-          <h2 className="mt-5 text-3xl font-bold sm:text-4xl">
+          <h2 className="mt-5 text-2xl font-bold sm:text-4xl">
             {t.principlesTitle}
           </h2>
 
@@ -310,13 +310,13 @@ export default function AboutPage() {
       </section>
 
       {/* Development */}
-      <section className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
         <div className="grid gap-12 lg:grid-cols-2">
           <div>
             <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
               {t.developmentLabel}
             </p>
-            <h2 className="mt-5 text-3xl font-bold leading-tight sm:text-4xl">
+            <h2 className="mt-5 text-2xl font-bold leading-tight sm:text-4xl">
               {t.developmentTitle}
             </h2>
           </div>
@@ -330,12 +330,12 @@ export default function AboutPage() {
 
       {/* Future */}
       <section className="border-y border-white/10 bg-slate-900/40">
-        <div className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+        <div className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
           <div className="max-w-3xl">
             <p className="text-sm font-semibold tracking-[0.25em] text-cyan-400">
               {t.visionLabel}
             </p>
-            <h2 className="mt-5 text-3xl font-bold sm:text-4xl">
+            <h2 className="mt-5 text-2xl font-bold sm:text-4xl">
               {t.futureTitle}
             </h2>
             <p className="mt-7 text-lg leading-9 text-slate-400">
@@ -349,13 +349,13 @@ export default function AboutPage() {
       </section>
 
       {/* CTA */}
-      <section className="mx-auto max-w-7xl px-6 py-24 sm:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-11 sm:px-8 sm:py-24">
         <div className="relative overflow-hidden rounded-3xl border border-cyan-400/20 bg-gradient-to-br from-slate-900 via-slate-900/90 to-cyan-950/30 px-8 py-16 text-center sm:px-16">
           <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-cyan-400/10 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
 
           <div className="relative">
-            <h2 className="text-3xl font-bold sm:text-4xl">
+            <h2 className="text-2xl font-bold sm:text-4xl">
               {t.ctaTitle}
             </h2>
             <p className="mx-auto mt-5 max-w-2xl leading-8 text-slate-400">

@@ -381,13 +381,13 @@ export default function VisaAiAdvisor({
   const displayRound = Math.min(round, MAX_ROUNDS);
 
   return (
-    <section className="rounded-3xl border border-cyan-400/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/30 p-5 shadow-xl shadow-black/25 sm:p-6">
+    <section className="rounded-2xl border border-cyan-400/30 bg-gradient-to-br from-slate-900 via-slate-900 to-cyan-950/30 p-4 shadow-xl shadow-black/25 sm:rounded-3xl sm:p-6">
       <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-start">
         <div className="min-w-0 flex-1">
           <span className="inline-flex rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-1 text-[11px] font-semibold tracking-wider text-cyan-300">
             {t.badge}
           </span>
-          <h2 className="mt-2.5 text-xl font-bold text-white sm:text-2xl">
+          <h2 className="mt-2 text-lg font-bold text-white sm:mt-2.5 sm:text-2xl">
             {t.title}
           </h2>
           <p className="mt-1.5 max-w-3xl text-sm leading-6 text-slate-300">

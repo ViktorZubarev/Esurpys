@@ -149,35 +149,35 @@ export default function HomePage() {
           <div className="absolute -left-32 top-52 h-80 w-80 rounded-full bg-blue-500/10 blur-3xl" />
         </div>
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="relative mx-auto grid max-w-7xl items-center gap-7 px-4 py-9 sm:gap-12 sm:px-6 sm:py-28 lg:grid-cols-[1.2fr_0.8fr]">
           <div className="drop-shadow-[0_2px_18px_rgba(2,6,23,0.9)]">
             <p className="mb-6 text-xs font-bold uppercase tracking-[0.24em] text-cyan-400">
               {t.eyebrow}
             </p>
-            <h1 className="max-w-3xl text-5xl font-bold leading-[1.08] tracking-tight sm:text-6xl lg:text-7xl">
+            <h1 className="max-w-3xl text-3xl font-bold leading-[1.12] tracking-tight sm:text-6xl sm:leading-[1.08] lg:text-7xl">
               {t.title}
             </h1>
-            <p className="mt-7 max-w-2xl text-base leading-8 text-slate-200 sm:text-lg">
+            <p className="mt-4 max-w-2xl text-sm leading-6 text-slate-200 sm:mt-7 sm:text-lg sm:leading-8">
               {t.subtitle}
             </p>
 
-            <div className="mt-9 flex flex-wrap gap-4">
+            <div className="mt-6 flex flex-wrap gap-2.5 sm:mt-9 sm:gap-4">
               <Link
                 href="/navigator"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-6 py-3.5 font-semibold text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-300"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-300"
               >
                 {t.primaryCta}
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/countries"
-                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-slate-950/60 px-6 py-3.5 font-semibold text-white backdrop-blur-sm transition hover:border-cyan-400/50 hover:bg-slate-900/80"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-slate-950/60 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-white backdrop-blur-sm transition hover:border-cyan-400/50 hover:bg-slate-900/80"
               >
                 {t.secondaryCta}
               </Link>
               <Link
                 href="/disclaimer"
-                className="inline-flex items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-6 py-3.5 font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15"
+                className="inline-flex items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15"
               >
                 {t.disclaimerCta}
               </Link>
@@ -192,7 +192,7 @@ export default function HomePage() {
 
           <div className="relative mx-auto w-full max-w-lg">
             <div className="absolute inset-0 rounded-[2rem] bg-cyan-400/15 blur-2xl" />
-            <div className="relative rounded-[2rem] border border-cyan-400/25 bg-slate-900/80 p-6 shadow-2xl backdrop-blur-md sm:p-7">
+            <div className="relative rounded-2xl border border-cyan-400/25 bg-slate-900/80 p-4 shadow-2xl backdrop-blur-md sm:rounded-[2rem] sm:p-7">
               <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-400">
@@ -213,23 +213,23 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="mt-3.5 grid grid-cols-2 gap-2 sm:mt-4 sm:gap-3">
                 {QUICK_COUNTRIES.map((country) => (
                   <Link
                     key={country.href}
                     href={country.href}
-                    className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-950/75 p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-cyan-400/10"
+                    className="group flex items-center gap-2 rounded-xl border border-white/10 bg-slate-950/75 p-2.5 sm:gap-3 sm:rounded-2xl sm:p-3.5 transition duration-200 hover:-translate-y-0.5 hover:border-cyan-400/60 hover:bg-cyan-400/10"
                   >
                     <CountryFlag
                       code={country.flagCode}
                       name={language === "en" ? country.en : country.ru}
-                      className="h-7 w-10 shrink-0 rounded-[4px] ring-1 ring-white/15"
+                      className="h-5 w-7 shrink-0 rounded-[3px] sm:h-7 sm:w-10 sm:rounded-[4px] ring-1 ring-white/15"
                     />
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-white">
+                      <p className="truncate text-xs font-semibold text-white sm:text-sm">
                         {language === "en" ? country.en : country.ru}
                       </p>
-                      <p className="text-xs font-medium text-cyan-300 transition group-hover:text-cyan-200">
+                      <p className="text-[11px] font-medium text-cyan-300 sm:text-xs transition group-hover:text-cyan-200">
                         {language === "en" ? "Start quiz →" : "Пройти тест →"}
                       </p>
                     </div>
@@ -239,7 +239,7 @@ export default function HomePage() {
 
               <Link
                 href="/world-navigator"
-                className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-4 py-3.5 text-sm font-semibold text-cyan-200 transition hover:border-cyan-400/60 hover:bg-cyan-400/20"
+                className="mt-4 flex w-full items-center justify-between gap-3 rounded-xl border border-cyan-400/35 bg-cyan-400/10 px-3.5 py-2.5 text-xs font-semibold text-cyan-200 sm:px-4 sm:py-3.5 sm:text-sm transition hover:border-cyan-400/60 hover:bg-cyan-400/20"
               >
                 <span>
                   {language === "en"
@@ -254,12 +254,12 @@ export default function HomePage() {
       </section>
 
       <section className="border-y border-white/10 bg-slate-900/30">
-        <div className="mx-auto max-w-7xl px-6 py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 py-11 sm:px-6 sm:py-20">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
               Esurpys
             </p>
-            <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-4xl">
               {t.aboutTitle}
             </h2>
             <p className="mt-5 text-base leading-8 text-slate-400">
@@ -288,13 +288,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-6 py-16 sm:py-24">
+      <section className="mx-auto max-w-7xl px-4 py-11 sm:px-6 sm:py-24">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-cyan-400">
               {language === "en" ? "EXPLORE ESURPYS" : "ИЗУЧАЙ ESURPYS"}
             </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+            <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
               {language === "en"
                 ? "Where would you like to start?"
                 : "С чего хочешь начать?"}

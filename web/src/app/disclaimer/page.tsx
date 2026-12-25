@@ -107,13 +107,13 @@ export default function DisclaimerPage() {
         <div className="pointer-events-none absolute -right-40 -top-40 h-96 w-96 rounded-full bg-amber-500/[0.07] blur-[120px]" />
         <div className="pointer-events-none absolute -left-40 top-32 h-80 w-80 rounded-full bg-cyan-500/[0.07] blur-[120px]" />
 
-        <div className="relative mx-auto max-w-5xl px-6 py-16 sm:px-8 sm:py-24">
+        <div className="relative mx-auto max-w-5xl px-4 py-9 sm:px-8 sm:py-24">
           <div className="mb-6 inline-flex items-center gap-3 rounded-full border border-amber-400/25 bg-amber-400/10 px-4 py-2 text-xs font-semibold tracking-[0.2em] text-amber-300">
             <span className="h-2 w-2 rounded-full bg-amber-400" />
             {t.badge}
           </div>
 
-          <h1 className="text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+          <h1 className="text-2xl font-bold leading-tight tracking-tight sm:text-5xl">
             {t.title}
           </h1>
           <p className="mt-5 max-w-3xl text-base leading-8 text-slate-300 sm:text-lg">
@@ -137,17 +137,17 @@ export default function DisclaimerPage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-5xl px-6 py-14 sm:px-8 sm:py-20">
+      <section className="mx-auto max-w-5xl px-4 py-9 sm:px-8 sm:py-20">
         <div className="space-y-6">
           {t.sections.map((section) => (
             <article
               key={section.number}
-              className="rounded-3xl border border-white/10 bg-slate-900/70 p-6 sm:p-8"
+              className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:rounded-3xl sm:p-8"
             >
               <span className="text-xs font-bold tracking-[0.2em] text-cyan-400">
                 {section.number}
               </span>
-              <h2 className="mt-2 text-xl font-bold text-white sm:text-2xl">
+              <h2 className="mt-1.5 text-lg font-bold text-white sm:mt-2 sm:text-2xl">
                 {section.title}
               </h2>
               <p className="mt-3 text-sm leading-7 text-slate-300 sm:text-base">

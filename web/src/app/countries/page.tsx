@@ -43,12 +43,12 @@ export default function CountriesPage() {
     <main className="min-h-screen bg-slate-950 text-slate-100">
       <EsurpysNavigation />
 
-      <section className="mx-auto max-w-7xl px-6 py-16">
+      <section className="mx-auto max-w-7xl px-4 py-9 sm:px-6 sm:py-16">
         <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-cyan-400">
           {language === "en" ? "Explore the world" : "Исследуй мир"}
         </p>
 
-        <h1 className="max-w-4xl text-4xl font-bold tracking-tight sm:text-6xl">
+        <h1 className="max-w-4xl text-2xl font-bold tracking-tight sm:text-6xl">
           {language === "en"
             ? "Find the country that fits your next chapter."
             : "Найди страну для своего следующего этапа жизни."}
@@ -98,7 +98,7 @@ export default function CountriesPage() {
             {filteredCountries.map((country) => (
               <article
                 key={country.slug}
-                className="flex flex-col rounded-3xl border border-slate-800 bg-slate-900/70 p-7 transition hover:-translate-y-1 hover:border-cyan-500/60"
+                className="flex flex-col rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:rounded-3xl sm:p-7 transition hover:-translate-y-1 hover:border-cyan-500/60"
               >
                 <div className="flex items-start justify-between gap-4">
                   <CountryFlag
@@ -112,7 +112,7 @@ export default function CountriesPage() {
                   </span>
                 </div>
 
-                <h3 className="mt-6 text-2xl font-bold">
+                <h3 className="mt-4 text-xl font-bold sm:mt-6 sm:text-2xl">
                   {country.name[language]}
                 </h3>
 

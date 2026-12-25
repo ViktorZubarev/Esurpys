@@ -1201,8 +1201,8 @@ export default function WorldNavigatorPage() {
     <main className="min-h-screen bg-slate-950 text-slate-100">
       <EsurpysNavigation />
 
-      <div className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 sm:px-6 lg:px-8">
-        <header className="mb-6 rounded-3xl border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900/90 to-cyan-950/30 p-6 shadow-2xl shadow-black/20 sm:p-8">
+      <div className="mx-auto w-full max-w-7xl px-3 pb-12 pt-4 sm:px-6 sm:pb-16 sm:pt-8 lg:px-8">
+        <header className="mb-5 rounded-2xl border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900/90 to-cyan-950/30 p-4 shadow-2xl shadow-black/20 sm:mb-6 sm:rounded-3xl sm:p-8">
           <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
             <div className="max-w-3xl">
               <div className="mb-4 flex items-center gap-3">
@@ -1226,7 +1226,7 @@ export default function WorldNavigatorPage() {
                 </div>
               </div>
 
-              <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
+              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-4xl">
                 {isEnglish
                   ? "Global Immigration Navigator"
                   : "Международный иммиграционный навигатор"}
@@ -1329,7 +1329,7 @@ export default function WorldNavigatorPage() {
                 return (
                   <fieldset
                     key={question.id}
-                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-5 transition hover:border-white/20 sm:p-6"
+                    className="rounded-2xl border border-white/10 bg-slate-900/70 p-4 transition hover:border-white/20 sm:p-6"
                   >
                     <legend className="sr-only">{title}</legend>
 
@@ -1339,7 +1339,7 @@ export default function WorldNavigatorPage() {
                       </span>
 
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-base font-semibold leading-6 text-white">
+                        <h3 className="text-sm font-semibold leading-5 text-white sm:text-base sm:leading-6">
                           {title}
                         </h3>
                       </div>
@@ -1363,7 +1363,7 @@ export default function WorldNavigatorPage() {
 
                     <div className="relative mt-4">
                       <details className="group">
-                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3.5 text-sm transition hover:border-cyan-400/40 hover:bg-white/[0.05]">
+                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs transition hover:border-cyan-400/40 sm:px-4 sm:py-3.5 sm:text-sm hover:bg-white/[0.05]">
                           <span
                             className={value ? "text-white" : "text-slate-400"}
                           >
@@ -1435,7 +1435,7 @@ export default function WorldNavigatorPage() {
           <aside className="min-w-0 lg:sticky lg:top-6 lg:self-start">
             <div
               ref={resultsRef}
-              className="scroll-mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-5 sm:p-6"
+              className="scroll-mt-6 rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:p-6"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>

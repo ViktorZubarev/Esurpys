@@ -116,13 +116,13 @@ export default function NavigatorPage() {
 
       <EsurpysNavigation />
 
-      <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 sm:py-16">
+      <div className="relative mx-auto max-w-7xl px-4 py-7 sm:px-8 sm:py-16">
         <header className="mb-12 text-center">
           <div className="mb-4 inline-flex items-center rounded-full border border-cyan-400/20 bg-cyan-400/10 px-4 py-2 text-xs font-semibold tracking-[0.18em] text-cyan-300">
             <span className="mr-2 h-2 w-2 rounded-full bg-cyan-400" />
             {t.badge}
           </div>
-          <h1 className="text-4xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-5xl lg:text-6xl">
             {t.title}
           </h1>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">
@@ -133,23 +133,23 @@ export default function NavigatorPage() {
         <section className="mb-14">
           <div className="mb-5 flex items-center gap-3">
             <span className="h-6 w-1 rounded-full bg-cyan-400" />
-            <h2 className="text-2xl font-semibold">{t.international}</h2>
+            <h2 className="text-lg font-semibold sm:text-2xl">{t.international}</h2>
           </div>
 
           <Link
             href="/world-navigator"
-            className="group relative block overflow-hidden rounded-3xl border border-cyan-400/25 bg-gradient-to-r from-slate-900 via-slate-900/90 to-cyan-950/30 p-6 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/60 hover:shadow-2xl hover:shadow-cyan-950/30 sm:p-9"
+            className="group relative block overflow-hidden rounded-3xl border border-cyan-400/25 bg-gradient-to-r from-slate-900 via-slate-900/90 to-cyan-950/30 p-4 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/60 hover:shadow-2xl hover:shadow-cyan-950/30 sm:p-9"
           >
             <div className="pointer-events-none absolute -right-12 -top-20 h-64 w-64 rounded-full bg-cyan-500/10 blur-3xl transition group-hover:bg-cyan-500/20" />
 
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 text-5xl shadow-lg">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-3xl sm:h-20 sm:w-20 sm:rounded-2xl sm:text-5xl shadow-lg">
                 🌍
               </div>
 
               <div className="flex-1">
                 <div className="mb-2 flex flex-wrap items-center gap-3">
-                  <h3 className="text-2xl font-bold sm:text-3xl">
+                  <h3 className="text-xl font-bold sm:text-3xl">
                     {t.internationalTests}
                   </h3>
                   <span className="rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-300">
@@ -173,7 +173,7 @@ export default function NavigatorPage() {
             <div>
               <div className="mb-3 flex items-center gap-3">
                 <span className="h-6 w-1 rounded-full bg-cyan-400" />
-                <h2 className="text-2xl font-semibold">{t.chooseCountry}</h2>
+                <h2 className="text-lg font-semibold sm:text-2xl">{t.chooseCountry}</h2>
               </div>
               <p className="text-sm text-slate-400 sm:text-base">
                 {t.countryDescription}
@@ -189,7 +189,7 @@ export default function NavigatorPage() {
               <Link
                 key={country.code}
                 href={country.href}
-                className="group relative flex min-h-[190px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 p-6 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/40 hover:bg-slate-900 hover:shadow-xl hover:shadow-black/20"
+                className="group relative flex min-h-[150px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-slate-900/70 p-4 sm:min-h-[190px] sm:p-6 transition duration-300 hover:-translate-y-1 hover:border-cyan-400/40 hover:bg-slate-900 hover:shadow-xl hover:shadow-black/20"
               >
                 <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-white/[0.025] transition group-hover:bg-cyan-400/[0.07]" />
 

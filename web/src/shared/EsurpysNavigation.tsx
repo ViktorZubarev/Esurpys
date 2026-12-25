@@ -50,15 +50,15 @@ export default function Header() {
 
   return (
     <header className="relative z-10 border-b border-white/10 bg-slate-950/90 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-5">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:gap-4 sm:px-6 sm:py-5">
         <Link
           href="/"
-          className="shrink-0 text-2xl font-bold tracking-tight text-white"
+          className="shrink-0 text-xl sm:text-2xl font-bold tracking-tight text-white"
         >
           Esurpys<span className="text-cyan-400">.</span>
         </Link>
 
-        <nav className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <nav className="flex flex-wrap items-center gap-2 sm:gap-x-5 sm:gap-y-2">
           {navigation.map((item) => {
             const active = isActiveRoute(item.href);
             return (
@@ -66,7 +66,7 @@ export default function Header() {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? "page" : undefined}
-                className={`rounded-xl border px-4 py-2.5 text-sm font-medium shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${
+                className={`rounded-lg border px-2.5 py-1.5 text-xs sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm font-medium shadow-sm transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 ${
                   active
                     ? "border-cyan-400/50 bg-cyan-400/10 text-cyan-300 shadow-lg shadow-cyan-500/5"
                     : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-cyan-400/50 hover:bg-cyan-400/10 hover:text-cyan-300 hover:shadow-lg hover:shadow-cyan-500/5"
@@ -83,7 +83,7 @@ export default function Header() {
               onClick={() => setLanguage("en")}
               aria-label="Switch to English"
               aria-pressed={language === "en"}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-2.5 py-1 text-[11px] sm:px-3 sm:py-1.5 sm:text-xs font-semibold transition ${
                 language === "en"
                   ? "bg-cyan-400 text-slate-950"
                   : "text-slate-300 hover:text-white"
@@ -96,7 +96,7 @@ export default function Header() {
               onClick={() => setLanguage("ru")}
               aria-label="Переключить на русский"
               aria-pressed={language === "ru"}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-full px-2.5 py-1 text-[11px] sm:px-3 sm:py-1.5 sm:text-xs font-semibold transition ${
                 language === "ru"
                   ? "bg-cyan-400 text-slate-950"
                   : "text-slate-300 hover:text-white"
