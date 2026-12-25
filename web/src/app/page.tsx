@@ -161,44 +161,52 @@ export default function HomePage() {
               {t.subtitle}
             </p>
 
-            <div className="mt-6 flex flex-wrap gap-2.5 sm:mt-9 sm:gap-4">
+            <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-9 sm:flex sm:flex-wrap sm:gap-4">
               <Link
                 href="/navigator"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-cyan-400 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-300"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-cyan-400 px-3 py-2.5 text-xs font-semibold text-slate-950 shadow-lg shadow-cyan-950/40 transition hover:bg-cyan-300 sm:gap-2 sm:px-6 sm:py-3.5 sm:text-base"
               >
-                {t.primaryCta}
+                <span className="truncate">{t.primaryCta}</span>
                 <span aria-hidden="true">→</span>
               </Link>
               <Link
                 href="/countries"
-                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-slate-950/60 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-white backdrop-blur-sm transition hover:border-cyan-400/50 hover:bg-slate-900/80"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-slate-950/60 px-3 py-2.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:border-cyan-400/50 hover:bg-slate-900/80 sm:px-6 sm:py-3.5 sm:text-base"
               >
                 {t.secondaryCta}
               </Link>
               <Link
                 href="/disclaimer"
-                className="inline-flex items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-4 py-2.5 text-sm sm:px-6 sm:py-3.5 sm:text-base font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15"
+                className="hidden items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-6 py-3.5 text-base font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15 sm:inline-flex"
               >
                 {t.disclaimerCta}
               </Link>
             </div>
 
-            <p className="mt-6 text-sm text-slate-300">
-              {language === "en"
-                ? "Work · Study · Business · Family · More"
-                : "Работа · Учёба · Бизнес · Семья · Другое"}
-            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 sm:mt-6 sm:text-sm">
+              <p>
+                {language === "en"
+                  ? "Work · Study · Business · Family · More"
+                  : "Работа · Учёба · Бизнес · Семья · Другое"}
+              </p>
+              <Link
+                href="/disclaimer"
+                className="font-medium text-amber-200/90 underline underline-offset-4 transition hover:text-amber-100 sm:hidden"
+              >
+                {t.disclaimerCta}
+              </Link>
+            </div>
           </div>
 
           <div className="relative mx-auto w-full max-w-lg">
             <div className="absolute inset-0 rounded-[2rem] bg-cyan-400/15 blur-2xl" />
             <div className="relative rounded-2xl border border-cyan-400/25 bg-slate-900/80 p-4 shadow-2xl backdrop-blur-md sm:rounded-[2rem] sm:p-7">
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+              <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5 sm:pb-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-cyan-400">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-cyan-400 sm:text-xs">
                     {language === "en" ? "Quick start" : "Быстрый старт"}
                   </p>
-                  <h2 className="mt-1 text-xl font-semibold text-white">
+                  <h2 className="mt-0.5 text-lg font-semibold text-white sm:mt-1 sm:text-xl">
                     {language === "en"
                       ? "Choose a country to test"
                       : "Выбери страну для теста"}
@@ -207,9 +215,21 @@ export default function HomePage() {
                 <Link
                   href="/navigator"
                   aria-label={language === "en" ? "Open all tests" : "Открыть все тесты"}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-400/10 text-xl text-cyan-300 transition hover:bg-cyan-400/20"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-300 transition hover:bg-cyan-400/20 sm:h-11 sm:w-11 sm:rounded-2xl"
                 >
-                  ↗
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="h-4 w-4 sm:h-5 sm:w-5"
+                    aria-hidden="true"
+                  >
+                    <path d="M7 17 17 7" />
+                    <path d="M8 7h9v9" />
+                  </svg>
                 </Link>
               </div>
 
