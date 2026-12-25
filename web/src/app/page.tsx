@@ -177,25 +177,17 @@ export default function HomePage() {
               </Link>
               <Link
                 href="/disclaimer"
-                className="hidden items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-6 py-3.5 text-base font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15 sm:inline-flex"
+                className="col-span-2 inline-flex items-center justify-center rounded-xl border border-amber-400/35 bg-slate-950/60 px-4 py-2.5 text-xs font-semibold text-amber-200 backdrop-blur-sm transition hover:border-amber-400/60 hover:bg-amber-400/15 sm:col-span-1 sm:px-6 sm:py-3.5 sm:text-base"
               >
                 {t.disclaimerCta}
               </Link>
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300 sm:mt-6 sm:text-sm">
-              <p>
-                {language === "en"
-                  ? "Work · Study · Business · Family · More"
-                  : "Работа · Учёба · Бизнес · Семья · Другое"}
-              </p>
-              <Link
-                href="/disclaimer"
-                className="font-medium text-amber-200/90 underline underline-offset-4 transition hover:text-amber-100 sm:hidden"
-              >
-                {t.disclaimerCta}
-              </Link>
-            </div>
+            <p className="mt-4 text-xs text-slate-300 sm:mt-6 sm:text-sm">
+              {language === "en"
+                ? "Work · Study · Business · Family · More"
+                : "Работа · Учёба · Бизнес · Семья · Другое"}
+            </p>
           </div>
 
           <div className="relative mx-auto w-full max-w-lg">
