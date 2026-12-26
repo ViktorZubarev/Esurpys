@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { LanguageProvider } from "@/shared/LanguageProvider";
 import EsurpysFooter from "@/shared/EsurpysFooter";
@@ -14,6 +15,33 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "Esurpys",
+      url: "https://esurpys.vercel.app",
+      inLanguage: ["en", "ru"],
+    },
+    {
+      "@type": "WebApplication",
+      name: "Esurpys — Visa & Immigration Navigator",
+      url: "https://esurpys.vercel.app",
+      applicationCategory: "ReferenceApplication",
+      operatingSystem: "Any",
+      isAccessibleForFree: true,
+      description:
+        "Interactive visa eligibility quizzes and comparison across the USA, UK, Germany, Canada, Australia, and the Netherlands.",
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+    },
+  ],
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://esurpys.vercel.app"),
   title: {
@@ -22,6 +50,19 @@ export const metadata: Metadata = {
   },
   description:
     "Compare visa pathways for the USA, UK, Germany, Canada, Australia, and the Netherlands with interactive eligibility quizzes and an AI advisor.",
+  keywords: [
+    "visa navigator",
+    "immigration quiz",
+    "US visa eligibility",
+    "Germany Chancenkarte",
+    "UK Skilled Worker",
+    "Canada Express Entry",
+    "Australia skilled visa",
+    "Netherlands HSM",
+    "визовый навигатор",
+    "тест на визу",
+    "иммиграция",
+  ],
   openGraph: {
     type: "website",
     siteName: "Esurpys",
@@ -58,10 +99,15 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+        />
         <LanguageProvider>
           <div className="flex-1">{children}</div>
           <EsurpysFooter />
         </LanguageProvider>
+        <Analytics />
       </body>
     </html>
   );

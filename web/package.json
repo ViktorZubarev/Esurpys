@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@google/genai": "^3.6.1",
+    "@vercel/analytics": "^2.0.1",
     "country-flag-icons": "^1.6.20",
     "next": "16.4.2",
     "react": "19.3.0",
