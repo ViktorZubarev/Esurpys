@@ -20,16 +20,28 @@ const LanguageContext = createContext<LanguageContextType | null>(null);
 const LANGUAGE_STORAGE_KEY = "esurpys-language";
 const LANGUAGE_CHANGE_EVENT = "esurpys-language-change";
 
+function detectBrowserLanguage(): Language {
+  try {
+    const langs =
+      navigator.languages && navigator.languages.length > 0
+        ? navigator.languages
+        : [navigator.language];
+    return langs.some((l) => String(l ?? "").toLowerCase().startsWith("ru"))
+      ? "ru"
+      : "en";
+  } catch {
+    return "en";
+  }
+}
+
 function subscribeToLanguage(callback: () => void) {
   function handleStorage(event: StorageEvent) {
     if (event.key === null || event.key === LANGUAGE_STORAGE_KEY) {
       callback();
     }
   }
-
   window.addEventListener(LANGUAGE_CHANGE_EVENT, callback);
   window.addEventListener("storage", handleStorage);
-
   return () => {
     window.removeEventListener(LANGUAGE_CHANGE_EVENT, callback);
     window.removeEventListener("storage", handleStorage);
@@ -39,10 +51,11 @@ function subscribeToLanguage(callback: () => void) {
 function getLanguageSnapshot(): Language {
   try {
     const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return saved === "ru" ? "ru" : "en";
+    if (saved === "ru" || saved === "en") return saved;
   } catch {
-    return "en";
+    // Ignore storage errors in restricted browser contexts
   }
+  return detectBrowserLanguage();
 }
 
 function getServerLanguageSnapshot(): Language {
@@ -86,10 +99,8 @@ export function LanguageProvider({
 
 export function useLanguage() {
   const context = useContext(LanguageContext);
-
   if (!context) {
     throw new Error("useLanguage must be used inside LanguageProvider");
   }
-
   return context;
 }

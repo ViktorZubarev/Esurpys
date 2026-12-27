@@ -49,7 +49,7 @@ export const metadata: Metadata = {
     template: "%s | Esurpys",
   },
   description:
-    "Compare visa pathways for the USA, UK, Germany, Canada, Australia, and the Netherlands with interactive eligibility quizzes and an AI advisor.",
+    "Compare visa pathways for the USA, UK, Germany, Canada, Australia, and the Netherlands. Бесплатный тест на визу и иммиграцию для 6 стран (EN / RU).",
   keywords: [
     "visa navigator",
     "immigration quiz",
